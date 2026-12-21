@@ -32,6 +32,10 @@
       "types": "./dist/create-platform-operator.d.ts",
       "default": "./dist/create-platform-operator.js"
     },
+    "./restore-check": {
+      "types": "./dist/restore-check.d.ts",
+      "default": "./dist/restore-check.js"
+    },
     "./catalog": {
       "types": "./dist/catalog/build-food-catalog.d.ts",
       "default": "./dist/catalog/build-food-catalog.js"
