@@ -26,7 +26,7 @@
 ## Review Focus
 
 1. **Foto sin comida** (una pared, una persona): el modelo responde `foodFound: false` → la UI dice "No reconocimos comida en la foto" y no se guarda nada. Test en Task 1 (`resolveFoodPhoto` con `foodFound: false`) y en Task 3 (stub/parseo).
-2. **Salida del modelo rota** (JSON inválido o con otra forma): Python devuelve `status: "error"` y la API responde 502 con un mensaje claro, sin guardar nada. Tests en Task 3 (`parse_proposal`) y Task 1 (schema rechaza).
+2. **Salida del modelo rota** (JSON inválido o con otra forma): Python devuelve `status: "error"` y la API responde 503 (error del proveedor); si el JSON llega pero no cumple el schema de la propuesta, la API responde 502 — en ambos casos con un mensaje claro, sin guardar nada. Tests en Task 3 (`parse_proposal`) y Task 1 (schema rechaza).
 3. **Alimento fuera del catálogo** (slug inventado o plato que no está): queda como item en texto libre, sin macros; el total del día sale **parcial** y no se compara con el objetivo. Tests en Task 1.
 4. **Imagen demasiado grande o de un tipo no admitido:** 400 antes de salir al servicio de agentes. Test en Task 1 (schema).
 5. **Borrar o leer el registro de otro:** otro deportista del mismo tenant o de otro tenant → 404. Test e2e en Task 5.
