@@ -44,6 +44,11 @@ variable "deletion_protection" {
   type = bool
 }
 
+variable "logs_bucket" {
+  description = "Bucket de logs del entorno (módulo logs): el ALB escribe en alb/."
+  type        = string
+}
+
 # ── Certificados ──────────────────────────────────────────────────────────────
 
 # En la región: lo presenta el ALB a CloudFront (que valida contra el Host).
@@ -105,6 +110,13 @@ resource "aws_lb" "this" {
   drop_invalid_header_fields = true
   enable_deletion_protection = var.deletion_protection
   idle_timeout               = 60
+
+  # Logs de acceso (KAN-18). Guardan la query string: ver ADR 0056.
+  access_logs {
+    bucket  = var.logs_bucket
+    prefix  = "alb"
+    enabled = true
+  }
 }
 
 resource "aws_lb_target_group" "web" {
