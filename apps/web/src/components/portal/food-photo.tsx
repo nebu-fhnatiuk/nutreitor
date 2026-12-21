@@ -7,7 +7,6 @@ import {
   foodRefFor,
   isoDay,
   macrosForGrams,
-  recallTotals,
   type AgentConsentDto,
   type FoodDto,
   type FoodLogDayDto,
@@ -50,6 +49,12 @@ function macrosLine(t: RecallTotals): string | null {
 }
 
 /** Cambia los gramos; si el item está vinculado a la base, recalcula los macros. */
+interface KeyedItem {
+  id: string;
+  item: MealItem;
+}
+const keyed = (item: MealItem): KeyedItem => ({ id: crypto.randomUUID(), item });
+
 function withGrams(item: MealItem, grams: number): MealItem {
   if (!item.food) return { ...item, qty: grams, unit: "g" };
   const { portion: _p, count: _c, ...food } = item.food;
@@ -73,7 +78,8 @@ export function FoodPhoto() {
   const [consentBusy, setConsentBusy] = useState(false);
   const [phase, setPhase] = useState<"idle" | "analyzing" | "review">("idle");
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<MealItem[]>([]);
+  // `id` estable solo para React (no se manda a la API): evita que quitar un item mueva el "Cambiar" abierto.
+  const [items, setItems] = useState<KeyedItem[]>([]);
   const [mealName, setMealName] = useState<string>(mealForNow());
   const [date, setDate] = useState(() => isoDay(new Date()));
   const [saving, setSaving] = useState(false);
@@ -129,7 +135,7 @@ export function FoodPhoto() {
         setPhase("idle");
         return;
       }
-      setItems(res.items);
+      setItems(res.items.map(keyed));
       setMealName(mealForNow());
       setDate(isoDay(new Date()));
       setPhase("review");
@@ -152,7 +158,7 @@ export function FoodPhoto() {
       const log = await api<FoodLogDto>("portal/me/food-logs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ loggedDate: date, meal: { name: mealName, items } }),
+        body: JSON.stringify({ loggedDate: date, meal: { name: mealName, items: items.map(({ item }) => item) } }),
       });
       setSaved(log);
       setItems([]);
@@ -182,7 +188,6 @@ export function FoodPhoto() {
   }
 
   const accepted = consent?.accepted === true;
-  const reviewTotals = recallTotals([{ name: mealName, items }]);
 
   return (
     <Card>
@@ -246,24 +251,17 @@ export function FoodPhoto() {
           </div>
 
           <ul className="space-y-2">
-            {items.map((it, i) => (
+            {items.map((it) => (
               <ReviewItem
-                key={i}
-                item={it}
-                onChange={(next) => setItems((l) => l.map((x, j) => (j === i ? next : x)))}
-                onRemove={() => setItems((l) => l.filter((_, j) => j !== i))}
+                key={it.id}
+                item={it.item}
+                onChange={(next) => setItems((l) => l.map((x) => (x.id === it.id ? { ...x, item: next } : x)))}
+                onRemove={() => setItems((l) => l.filter((x) => x.id !== it.id))}
               />
             ))}
           </ul>
 
-          {items.length < 20 && <FoodSearch label="Agregar un alimento" onPick={(f) => setItems((l) => [...l, withFood(f, 100)])} />}
-
-          {items.length > 0 && (
-            <p className="text-sm text-stone-700">
-              {kcalLabel(reviewTotals) ?? "Sin datos nutricionales todavía"}
-              {reviewTotals.itemsWithoutMacros > 0 && kcalLabel(reviewTotals) && " · estimación parcial"}
-            </p>
-          )}
+          {items.length < 20 && <FoodSearch label="Agregar un alimento" onPick={(f) => setItems((l) => [...l, keyed(withFood(f, 100))])} />}
 
           <div className="flex gap-2">
             <Button onClick={() => void save()} disabled={saving || items.length === 0}>
@@ -345,7 +343,6 @@ function ReviewItem({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-stone-900">{item.text}</p>
           {!item.food && <p className="text-xs text-amber-700">sin datos nutricionales</p>}
-          {item.macros?.kcal != null && <p className="text-xs text-stone-500">{Math.round(item.macros.kcal)} kcal</p>}
         </div>
         <label className="flex items-center gap-1 text-sm text-stone-600">
           <Input

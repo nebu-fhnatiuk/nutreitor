@@ -22,6 +22,9 @@ export async function resizeImage(
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Tu navegador no puede procesar la imagen.");
+    // JPEG no tiene transparencia: sin fondo, los PNG transparentes quedan negros.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", quality);
     canvas.width = canvas.height = 0;
