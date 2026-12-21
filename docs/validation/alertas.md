@@ -34,23 +34,23 @@ test por regla con casos positivos y negativos.
 
 ## B. Interacciones fármaco-nutriente
 
-> **En validación en [`medicacion.md`](medicacion.md)** (2026-11-21): medicación por código ATC, B6 y B7 esperan a KAN-59, y se suman B11–B14 (diuréticos, corticoides, anticonceptivos y antiepilépticos). La tabla de abajo queda como referencia de la propuesta original.
+> **Validada en [`medicacion.md`](medicacion.md)** (2026-12-21), con la versión final de cada regla y sus fuentes: medicación por código ATC, B6 y B7 esperan a KAN-59, y se suman B11–B14 (diuréticos, corticoides, anticonceptivos y antiepilépticos). B13 tiene la fuente pendiente de leer. La tabla de abajo queda como referencia de la propuesta original.
 
 Requieren la medicación cargada por principio activo. Las de horario requieren
 también a qué hora la toma.
 
 | ID | Salta cuando… | Umbral | Nivel | Texto del aviso | Fuente | ¿Lo confirmás? |
 |---|---|---|---|---|---|---|
-| B1 | Levotiroxina y el plan pone calcio, hierro, soja o café cerca de la toma | Café a menos de 30–60 min; calcio o hierro a menos de 4 h | Informativa | "Toma levotiroxina a las {hora}. {Alimento o suplemento} a menos de {x} puede reducir su absorción." | Jonklaas et al., 2014, guía de la American Thyroid Association, *Thyroid* | |
-| B2 | Anticoagulante antivitamina K (acenocumarol, warfarina) y el plan cambia mucho la vitamina K diaria frente al plan anterior | Variación de más del 50 % en vitamina K | Importante | "Toma {fármaco}. El plan cambia el aporte de vitamina K (verduras de hoja). Conviene mantenerlo estable, no eliminarlo." | Holbrook et al., 2005, *Arch Intern Med*, revisión de interacciones de la warfarina | |
-| B3 | IMAO y el plan incluye alimentos ricos en tiramina (quesos estacionados, fiambres curados, fermentados) | Cualquier cantidad | Importante | "Toma un IMAO ({fármaco}). {Alimento} tiene tiramina y puede provocar una crisis hipertensiva." | Gillman, 2018, *J Neural Transm*, revisión sobre tiramina e IMAO | |
-| B4 | Simvastatina, lovastatina o atorvastatina y el plan incluye pomelo | Cualquier cantidad | Informativa | "Toma {fármaco}. El pomelo aumenta su concentración en sangre." | Bailey et al., 2013, *CMAJ*, interacciones del pomelo con medicamentos | |
-| B5 | Metformina hace más de un año | — | Informativa | "Toma metformina hace más de un año: conviene controlar la vitamina B12." | American Diabetes Association, *Standards of Care* (edición vigente) | |
-| B6 | IECA, ARA II o espironolactona y el plan suma sales o suplementos con potasio | Cualquier suplemento de potasio | Importante | "Toma {fármaco} y el plan suma potasio extra ({suplemento}). Riesgo de hiperpotasemia." | Ben Salem et al., 2014, *Drug Safety*, hiperpotasemia por fármacos | |
-| B7 | Isotretinoína y el plan suma un suplemento con vitamina A | Cualquier suplemento con vitamina A | Importante | "Toma isotretinoína. No sumar suplementos con vitamina A." | Prospecto aprobado por ANMAT | |
-| B8 | Litio y el plan baja el sodio o hay pérdida alta por sudor en la prueba de sudoración | Sodio del plan bajo, o pérdida de más de 1 L/h | Importante | "Toma litio. Los cambios de sodio y la deshidratación modifican su nivel en sangre: coordinar con el médico." | Prospecto aprobado por ANMAT | |
-| B9 | Quinolonas o tetraciclinas y el plan pone calcio, hierro, magnesio o zinc cerca de la toma | Menos de 2 h antes o 6 h después | Informativa | "Toma {antibiótico}. {Alimento o suplemento} cerca de la toma reduce su absorción." | Prospecto aprobado por ANMAT | |
-| B10 | Inhibidores de la bomba de protones hace más de un año | — | Informativa | "Toma {fármaco} hace más de un año: conviene controlar B12, hierro y magnesio." | FDA Drug Safety Communication, 2011 (hipomagnesemia por IBP) | |
+| B1 | Levotiroxina y el plan pone calcio, hierro, soja o café cerca de la toma | Café a menos de 30–60 min; calcio o hierro a menos de 4 h | Informativa | "Toma levotiroxina a las {hora}. {Alimento o suplemento} a menos de {x} puede reducir su absorción." | Jonklaas et al., 2014, guía de la American Thyroid Association, *Thyroid* || ✓ Ver medicacion.md |
+| B2 | Anticoagulante antivitamina K (acenocumarol, warfarina) y el plan cambia mucho la vitamina K diaria frente al plan anterior | Variación de más del 50 % en vitamina K | Importante | "Toma {fármaco}. El plan cambia el aporte de vitamina K (verduras de hoja). Conviene mantenerlo estable, no eliminarlo." | Holbrook et al., 2005, *Arch Intern Med*, revisión de interacciones de la warfarina || ✓ Ver medicacion.md |
+| B3 | IMAO y el plan incluye alimentos ricos en tiramina (quesos estacionados, fiambres curados, fermentados) | Cualquier cantidad | Importante | "Toma un IMAO ({fármaco}). {Alimento} tiene tiramina y puede provocar una crisis hipertensiva." | Gillman, 2018, *J Neural Transm*, revisión sobre tiramina e IMAO || ✓ Ver medicacion.md |
+| B4 | Simvastatina, lovastatina o atorvastatina y el plan incluye pomelo | Cualquier cantidad | Informativa | "Toma {fármaco}. El pomelo aumenta su concentración en sangre." | Bailey et al., 2013, *CMAJ*, interacciones del pomelo con medicamentos || ✓ Ver medicacion.md |
+| B5 | Metformina hace más de un año | — | Informativa | "Toma metformina hace más de un año: conviene controlar la vitamina B12." | American Diabetes Association, *Standards of Care* (edición vigente) || ✓ Ver medicacion.md |
+| B6 | IECA, ARA II o espironolactona y el plan suma sales o suplementos con potasio | Cualquier suplemento de potasio | Importante | "Toma {fármaco} y el plan suma potasio extra ({suplemento}). Riesgo de hiperpotasemia." | Ben Salem et al., 2014, *Drug Safety*, hiperpotasemia por fármacos || Espera a KAN-59 |
+| B7 | Isotretinoína y el plan suma un suplemento con vitamina A | Cualquier suplemento con vitamina A | Importante | "Toma isotretinoína. No sumar suplementos con vitamina A." | Prospecto aprobado por ANMAT || Espera a KAN-59 |
+| B8 | Litio y el plan baja el sodio o hay pérdida alta por sudor en la prueba de sudoración | Sodio del plan bajo, o pérdida de más de 1 L/h | Importante | "Toma litio. Los cambios de sodio y la deshidratación modifican su nivel en sangre: coordinar con el médico." | Prospecto aprobado por ANMAT || ✓ Ver medicacion.md |
+| B9 | Quinolonas o tetraciclinas y el plan pone calcio, hierro, magnesio o zinc cerca de la toma | Menos de 2 h antes o 6 h después | Informativa | "Toma {antibiótico}. {Alimento o suplemento} cerca de la toma reduce su absorción." | Prospecto aprobado por ANMAT || ✓ Ver medicacion.md |
+| B10 | Inhibidores de la bomba de protones hace más de un año | — | Informativa | "Toma {fármaco} hace más de un año: conviene controlar B12, hierro y magnesio." | FDA Drug Safety Communication, 2011 (hipomagnesemia por IBP) || ✓ Ver medicacion.md |
 
 ## C. Energía y macros frente al requerimiento
 
