@@ -51,6 +51,28 @@ variable "logs_bucket" {
 
 # ── Certificados ──────────────────────────────────────────────────────────────
 
+variable "logs_bucket_arn" {
+  description = "ARN del bucket de logs (módulo logs): destino de los logs de CloudFront."
+  type        = string
+}
+
+variable "waf_mode" {
+  description = "count: el WAF sólo cuenta (para calibrar); block: bloquea."
+  type        = string
+  default     = "count"
+  validation {
+    condition     = contains(["count", "block"], var.waf_mode)
+    error_message = "waf_mode tiene que ser \"count\" o \"block\"."
+  }
+}
+
+variable "waf_rate_limit" {
+  description = "Requests por IP cada 5 minutos antes de que actúe el límite."
+  type        = number
+  default     = 2000
+}
+
+
 # En la región: lo presenta el ALB a CloudFront (que valida contra el Host).
 resource "aws_acm_certificate" "regional" {
   domain_name               = var.root_domain
@@ -251,6 +273,7 @@ resource "aws_cloudfront_distribution" "root" {
   price_class     = "PriceClass_All" # incluye la edge de Buenos Aires
   aliases         = [var.root_domain]
   comment         = "${var.name}: landing + rutas de la web en el dominio raíz"
+  web_acl_id      = aws_wafv2_web_acl.this.arn
 
   origin {
     origin_id                = local.site_origin_id
@@ -318,6 +341,7 @@ resource "aws_cloudfront_distribution" "app" {
   price_class     = "PriceClass_All"
   aliases         = ["*.${var.root_domain}"]
   comment         = "${var.name}: workspaces de cada organización"
+  web_acl_id      = aws_wafv2_web_acl.this.arn
 
   origin {
     origin_id   = local.alb_origin_id
@@ -370,6 +394,154 @@ resource "aws_cloudfront_distribution" "app" {
 
 # ── DNS ───────────────────────────────────────────────────────────────────────
 
+# ── WAF (ADR 0056) ─────────────────────────────────────────────────────────────
+# Una ACL para las dos distribuciones. Arranca en count para calibrar con tráfico
+# real; SizeRestrictions_BODY cuenta siempre porque la foto de comida (KAN-110)
+# sube cuerpos de hasta 3 MB y esa regla corta a los 8 KB.
+
+locals {
+  waf_managed_rules = [
+    { name = "ip-reputation", group = "AWSManagedRulesAmazonIpReputationList", priority = 0 },
+    { name = "common", group = "AWSManagedRulesCommonRuleSet", priority = 1 },
+    { name = "known-bad-inputs", group = "AWSManagedRulesKnownBadInputsRuleSet", priority = 2 },
+    { name = "sqli", group = "AWSManagedRulesSQLiRuleSet", priority = 3 },
+  ]
+}
+
+resource "aws_wafv2_web_acl" "this" {
+  provider = aws.us_east_1
+  name     = var.name
+  scope    = "CLOUDFRONT"
+
+  default_action {
+    allow {}
+  }
+
+  dynamic "rule" {
+    for_each = local.waf_managed_rules
+    content {
+      name     = rule.value.name
+      priority = rule.value.priority
+
+      override_action {
+        dynamic "count" {
+          for_each = var.waf_mode == "count" ? [1] : []
+          content {}
+        }
+        dynamic "none" {
+          for_each = var.waf_mode == "block" ? [1] : []
+          content {}
+        }
+      }
+
+      statement {
+        managed_rule_group_statement {
+          name        = rule.value.group
+          vendor_name = "AWS"
+
+          dynamic "rule_action_override" {
+            for_each = rule.value.group == "AWSManagedRulesCommonRuleSet" ? ["SizeRestrictions_BODY"] : []
+            content {
+              name = rule_action_override.value
+              action_to_use {
+                count {}
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.name}-${rule.value.name}"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
+  rule {
+    name     = "rate-limit"
+    priority = 4
+
+    action {
+      dynamic "count" {
+        for_each = var.waf_mode == "count" ? [1] : []
+        content {}
+      }
+      dynamic "block" {
+        for_each = var.waf_mode == "block" ? [1] : []
+        content {}
+      }
+    }
+
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_rate_limit
+        aggregate_key_type    = "IP"
+        evaluation_window_sec = 300
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.name}-rate-limit"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  visibility_config {
+    cloudwatch_metrics_enabled = true
+    metric_name                = var.name
+    sampled_requests_enabled   = true
+  }
+}
+
+# ── Logs de acceso de CloudFront (logging v2, ADR 0056) ───────────────────────
+# Sin query string, cookies ni referer: la búsqueda de pacientes va por query y
+# el referer de una página de la app la repite.
+
+locals {
+  cloudfront_distributions = {
+    root = aws_cloudfront_distribution.root.arn
+    app  = aws_cloudfront_distribution.app.arn
+  }
+  cloudfront_log_fields = [
+    "timestamp", "DistributionId", "x-edge-location", "c-ip", "c-country",
+    "cs-method", "cs(Host)", "cs-uri-stem", "sc-status", "sc-bytes", "cs-bytes",
+    "time-taken", "time-to-first-byte", "cs(User-Agent)", "x-edge-result-type",
+    "x-edge-detailed-result-type", "x-edge-request-id", "cs-protocol",
+    "cs-protocol-version", "ssl-protocol", "sc-content-type",
+  ]
+}
+
+resource "aws_cloudwatch_log_delivery_source" "cloudfront" {
+  for_each     = local.cloudfront_distributions
+  provider     = aws.us_east_1
+  name         = "${var.name}-cloudfront-${each.key}"
+  log_type     = "ACCESS_LOGS"
+  resource_arn = each.value
+}
+
+resource "aws_cloudwatch_log_delivery_destination" "cloudfront" {
+  for_each      = local.cloudfront_distributions
+  provider      = aws.us_east_1
+  name          = "${var.name}-cloudfront-${each.key}"
+  output_format = "json"
+
+  delivery_destination_configuration {
+    destination_resource_arn = "${var.logs_bucket_arn}/cloudfront/${each.key}"
+  }
+}
+
+resource "aws_cloudwatch_log_delivery" "cloudfront" {
+  for_each                 = local.cloudfront_distributions
+  provider                 = aws.us_east_1
+  delivery_source_name     = aws_cloudwatch_log_delivery_source.cloudfront[each.key].name
+  delivery_destination_arn = aws_cloudwatch_log_delivery_destination.cloudfront[each.key].arn
+  record_fields            = local.cloudfront_log_fields
+}
+
+
 resource "aws_route53_record" "root" {
   for_each = toset(["A", "AAAA"])
   zone_id  = var.zone_id
@@ -416,4 +588,12 @@ output "root_distribution_id" {
 
 output "listener_arn" {
   value = aws_lb_listener.https.arn
+}
+
+output "app_distribution_id" {
+  value = aws_cloudfront_distribution.app.id
+}
+
+output "web_acl_arn" {
+  value = aws_wafv2_web_acl.this.arn
 }
