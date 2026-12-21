@@ -58,6 +58,18 @@ describe("resolveFoodPhoto", () => {
   });
 });
 
+describe("resolveFoodPhoto: bordes", () => {
+  it("con foodFound false ignora los items que mande el modelo", () => {
+    const r = resolveFoodPhoto({ foodFound: false, items: [{ slug: "pan-blanco", text: "pan", grams: 60 }, { slug: "x", text: "y", grams: 5 }] }, catalog);
+    expect(r).toEqual({ items: [], unresolved: [] });
+  });
+  it("nunca devuelve qty 0 al redondear", () => {
+    const { items } = resolveFoodPhoto(
+      { foodFound: true, items: [{ slug: "pan-blanco", text: "pan", grams: 0.4 }, { text: "sal", grams: 0.3 }] }, catalog);
+    expect(items.map((i) => i.qty)).toEqual([1, 1]);
+  });
+});
+
 describe("foodPhotoRequestSchema", () => {
   it("rechaza una imagen demasiado grande", () => {
     expect(foodPhotoRequestSchema.safeParse({ imageBase64: "a".repeat(2_800_001), mediaType: "image/jpeg" }).success).toBe(false);
@@ -83,5 +95,19 @@ describe("foodLogDays", () => {
   it("marca el día como parcial si algún item no tiene macros", () => {
     const days = foodLogDays([log("2026-12-20", 500, { itemsWithoutMacros: 1 })], null);
     expect(days[0]).toMatchObject({ partial: true, targetKcal: null });
+  });
+  it("con plan de layout day usa targets.kcal", () => {
+    const days = foodLogDays([log("2026-12-19", 500)], { layout: "day", day: { meals: [] }, targets: { kcal: 2100 } });
+    expect(days[0]!.targetKcal).toBe(2100);
+  });
+  it("en un domingo sin dayTargets cae a targets.kcal", () => {
+    // 2026-12-20 es domingo
+    const days = foodLogDays([log("2026-12-20", 500)],
+      { layout: "week", days: {}, targets: { kcal: 2500 }, dayTargets: { sat: { kcal: 3200 } } });
+    expect(days[0]!.targetKcal).toBe(2500);
+  });
+  it("ordena los días de más reciente a más antiguo", () => {
+    const days = foodLogDays([log("2026-12-18", 100), log("2026-12-20", 200)], null);
+    expect(days.map((d) => d.date)).toEqual(["2026-12-20", "2026-12-18"]);
   });
 });

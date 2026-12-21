@@ -60,9 +60,10 @@ export function resolveFoodPhoto(
   proposal: FoodPhotoProposal,
   catalog: Map<string, FoodDto>,
 ): { items: MealItem[]; unresolved: string[] } {
+  if (!proposal.foodFound) return { items: [], unresolved: [] };
   const unresolved = new Set<string>();
   const items = proposal.items.map((it): MealItem => {
-    const grams = Math.round(it.grams);
+    const grams = Math.max(1, Math.round(it.grams));
     const food = it.slug ? catalog.get(it.slug) : undefined;
     if (!food) {
       if (it.slug) unresolved.add(it.slug);
