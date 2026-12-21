@@ -57,7 +57,7 @@ cleanup() {
     echo "Borrando la instancia de prueba ${TARGET_DB}…"
     run aws rds delete-db-instance --db-instance-identifier "$TARGET_DB" \
       --skip-final-snapshot --delete-automated-backups >/dev/null || \
-      echo "No se pudo borrar $TARGET_DB: borrarla a mano (sigue cobrando)." >&2
+      echo "No se pudo borrar $TARGET_DB: si se llegó a crear, borrarla a mano (sigue cobrando)." >&2
     CREATED=0
   fi
 }
@@ -77,7 +77,10 @@ else
 fi
 echo "Restaurando $SOURCE_DB al $LATEST en ${TARGET_DB}…"
 
-# 2) Restore a una instancia nueva, chica y sin acceso público.
+# 2) Restore a una instancia nueva, chica y sin acceso público. CREATED va antes de la
+# llamada: si se corta mientras corre (Ctrl-C, timeout), la instancia puede existir
+# igual y el trap tiene que intentar borrarla.
+CREATED=1
 # shellcheck disable=SC2086 # DB_SGS lleva varios ids separados por espacio
 run aws rds restore-db-instance-to-point-in-time \
   --source-db-instance-identifier "$SOURCE_DB" \
@@ -89,7 +92,6 @@ run aws rds restore-db-instance-to-point-in-time \
   --no-multi-az \
   --no-publicly-accessible \
   --no-deletion-protection >/dev/null
-CREATED=1
 
 if [[ "$DRY_RUN" == "1" ]]; then
   HOST="<endpoint de $TARGET_DB>"

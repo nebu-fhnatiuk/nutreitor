@@ -61,30 +61,46 @@ decisiones detrás están en el ADR 0056; la infraestructura, en
 Para un error que rompió datos (o una base perdida). El simulacro ([restore-drill.md](restore-drill.md))
 practica la primera mitad.
 
-1. **Restaurar** a una instancia nueva con la clase y la red del entorno (no `micro`):
+1. **Restaurar** a una instancia nueva con la clase, la red y los parámetros del
+   entorno (no `micro`):
 
    ```bash
    aws rds restore-db-instance-to-point-in-time \
      --source-db-instance-identifier <entorno> \
      --target-db-instance-identifier <entorno>-restored \
      --restore-time <ISO, antes del error> \
-     --db-instance-class <clase del entorno> --multi-az \
+     --db-instance-class <clase del entorno> \
+     --db-parameter-group-name <entorno>-pg17 \
      --db-subnet-group-name <la de la original> \
      --vpc-security-group-ids <el de la original> --no-publicly-accessible
+   # sólo prod: --multi-az --deletion-protection
    aws rds wait db-instance-available --db-instance-identifier <entorno>-restored
    ```
 
-2. **Escalar a cero** `web`, `api`, `agents` y `worker` para que nadie escriba en la vieja.
+   El waiter se rinde a los 30 minutos: si todavía está `creating`, volver a correrlo.
+2. **Escalar a cero** `web`, `api`, `agents` y `worker`
+   (`aws ecs update-service --desired-count 0`) para que nadie escriba en la vieja.
 3. **Renombrar la vieja** (`--new-db-instance-identifier <entorno>-old --apply-immediately`)
    y después **la restaurada al identificador original**. El endpoint de RDS se arma
    con el identificador, así que los secretos con la URL de la base siguen sirviendo
    sin tocarlos.
-4. **Volver a escalar** los servicios (o `apply`) y verificar la app.
-5. **Terraform:** correr `plan`. Si quiere reemplazar la base, sacar la vieja del state
-   e importar la nueva (`terraform state rm` + `terraform import` de
-   `module.stack.module.data.aws_db_instance.this`) antes de cualquier `apply`.
+4. **Terraform, siempre y antes de cualquier `apply`:** el state sigue apuntando a la
+   instancia vieja por su id interno (`db-…`), así que un `apply` le devolvería el
+   nombre original a `<entorno>-old`. Pasar el state a la restaurada:
+
+   ```bash
+   terraform state rm module.stack.module.data.aws_db_instance.this
+   terraform import module.stack.module.data.aws_db_instance.this <entorno>
+   terraform plan   # no tiene que reemplazar ni renombrar la base
+   ```
+
+5. **Volver a escalar** los servicios (`update-service` con el `desired` de siempre, o
+   `apply` si el plan quedó limpio) y verificar la app.
 6. Cuando todo ande, borrar `<entorno>-old` (en prod tiene protección contra borrado:
    sacarla primero).
+
+Es el procedimiento menos ensayado de este runbook: la primera vez, hacerlo en staging
+y corregir lo que haga falta acá.
 
 ### Si se pierde Redis
 

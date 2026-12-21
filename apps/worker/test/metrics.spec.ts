@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isFinalFailure, queueMetricsLine } from "../src/metrics.js";
+import { isFinalDeliveryFailure, isFinalFailure, queueMetricsLine } from "../src/metrics.js";
 
 describe("queueMetricsLine", () => {
   it("arma una línea JSON con los conteos de la cola y los fallos finales", () => {
@@ -19,5 +19,19 @@ describe("isFinalFailure", () => {
   });
   it("sin attempts configurado, el primer fallo es final", () => {
     expect(isFinalFailure({ attemptsMade: 1, opts: {} })).toBe(true);
+  });
+});
+
+describe("isFinalDeliveryFailure", () => {
+  // deliver() no relanza en el último intento: marca el aviso `failed` y devuelve
+  // "failed", así que BullMQ nunca emite `failed` para ese job.
+  it("cuenta un envío que falló en el último intento", () => {
+    expect(isFinalDeliveryFailure("failed", true)).toBe(true);
+  });
+
+  it("no cuenta un fallo con reintentos pendientes, ni un envío o un salteo", () => {
+    expect(isFinalDeliveryFailure("failed", false)).toBe(false);
+    expect(isFinalDeliveryFailure("sent", true)).toBe(false);
+    expect(isFinalDeliveryFailure("skipped", true)).toBe(false);
   });
 });

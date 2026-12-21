@@ -26,3 +26,12 @@ export function queueMetricsLine(counts: QueueCounts, failedFinal: number): stri
 export function isFinalFailure(job: { attemptsMade: number; opts: { attempts?: number } }): boolean {
   return job.attemptsMade >= (job.opts.attempts ?? 1);
 }
+
+/**
+ * `deliver()` no relanza en el último intento (marca el aviso `failed` y devuelve
+ * "failed"), así que BullMQ no emite `failed` para ese job: el fallo final de un
+ * envío se cuenta desde lo que devuelve el procesador.
+ */
+export function isFinalDeliveryFailure(outcome: "sent" | "skipped" | "failed", final: boolean): boolean {
+  return final && outcome === "failed";
+}

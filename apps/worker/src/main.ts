@@ -3,7 +3,7 @@ import { Queue, Worker, type Job } from "bullmq";
 
 import { ConsoleEmail, SesEmail, type EmailChannel } from "./channels/email.js";
 import { loadConfig } from "./config.js";
-import { isFinalFailure, queueMetricsLine } from "./metrics.js";
+import { isFinalDeliveryFailure, isFinalFailure, queueMetricsLine } from "./metrics.js";
 import { deliver, scanTenant, tenantIds, type Delivery } from "./pipeline.js";
 
 /**
@@ -53,6 +53,9 @@ async function runScan(): Promise<number> {
   return total;
 }
 
+// Fallos finales (sin reintentos) desde la última línea de métricas.
+let failedFinal = 0;
+
 const worker = new Worker(
   QUEUE,
   async (job: Job) => {
@@ -63,15 +66,17 @@ const worker = new Worker(
     }
     if (job.name === "deliver") {
       const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-      return deliver(db, email, job.data as Delivery, final);
+      const outcome = await deliver(db, email, job.data as Delivery, final);
+      if (isFinalDeliveryFailure(outcome, final)) failedFinal += 1;
+      return outcome;
     }
     throw new Error(`job desconocido: ${job.name}`);
   },
   // Limitador de la cola: nunca más de SEND_PER_SECOND jobs por segundo (rate de SES).
   { connection, concurrency: 4, limiter: { max: cfg.SEND_PER_SECOND, duration: 1000 } },
 );
-// Fallos finales (sin reintentos) desde la última línea de métricas.
-let failedFinal = 0;
+// Jobs que tiran error en su último intento (scan, o un deliver que falla antes de
+// llegar a registrar el envío).
 worker.on("failed", (job, err) => {
   console.warn(`[worker] ${job?.name} ${job?.id} falló: ${err.message}`);
   if (job && isFinalFailure(job)) failedFinal += 1;
