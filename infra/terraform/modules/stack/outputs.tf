@@ -25,3 +25,7 @@ output "site_bucket" {
 output "site_distribution_id" {
   value = module.edge.root_distribution_id
 }
+
+output "alarms_topic_arn" {
+  value = module.observability.topic_arn
+}

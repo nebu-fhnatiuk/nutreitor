@@ -436,3 +436,7 @@ output "ecr_repository_urls" {
 output "migrate_task_definition" {
   value = aws_ecs_task_definition.this["migrate"].family
 }
+
+output "log_group_names" {
+  value = { for k, g in aws_cloudwatch_log_group.this : k => g.name }
+}

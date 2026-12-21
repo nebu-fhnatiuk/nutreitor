@@ -170,3 +170,11 @@ output "db_port" {
 output "redis_url" {
   value = "rediss://${aws_elasticache_replication_group.this.primary_endpoint_address}:6379"
 }
+
+output "db_instance_id" {
+  value = aws_db_instance.this.identifier
+}
+
+output "redis_cluster_ids" {
+  value = sort(tolist(aws_elasticache_replication_group.this.member_clusters))
+}
