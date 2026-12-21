@@ -3,6 +3,7 @@ import { Queue, Worker, type Job } from "bullmq";
 
 import { ConsoleEmail, SesEmail, type EmailChannel } from "./channels/email.js";
 import { loadConfig } from "./config.js";
+import { isFinalFailure, queueMetricsLine } from "./metrics.js";
 import { deliver, scanTenant, tenantIds, type Delivery } from "./pipeline.js";
 
 /**
@@ -69,13 +70,32 @@ const worker = new Worker(
   // Limitador de la cola: nunca más de SEND_PER_SECOND jobs por segundo (rate de SES).
   { connection, concurrency: 4, limiter: { max: cfg.SEND_PER_SECOND, duration: 1000 } },
 );
-worker.on("failed", (job, err) => console.warn(`[worker] ${job?.name} ${job?.id} falló: ${err.message}`));
+// Fallos finales (sin reintentos) desde la última línea de métricas.
+let failedFinal = 0;
+worker.on("failed", (job, err) => {
+  console.warn(`[worker] ${job?.name} ${job?.id} falló: ${err.message}`);
+  if (job && isFinalFailure(job)) failedFinal += 1;
+});
+
+// Una línea por minuto para el metric filter de CloudWatch (KAN-18). Si Redis no
+// responde, no se imprime nada y el contador se conserva para la próxima.
+const METRICS_EVERY_MS = 60_000;
+const metricsTimer = setInterval(() => {
+  queue
+    .getJobCounts("waiting", "delayed", "active")
+    .then((c) => {
+      console.log(queueMetricsLine({ waiting: c.waiting ?? 0, delayed: c.delayed ?? 0, active: c.active ?? 0 }, failedFinal));
+      failedFinal = 0;
+    })
+    .catch((err: unknown) => console.warn(`[worker] métricas de la cola: ${String(err)}`));
+}, METRICS_EVERY_MS);
 
 await queue.upsertJobScheduler("scan", { every: cfg.SCAN_EVERY_MS }, { name: "scan" });
 console.log(`[worker] listo · mail=${cfg.MAIL_PROVIDER} · scan cada ${Math.round(cfg.SCAN_EVERY_MS / 1000)} s`);
 
 async function shutdown(signal: string) {
   console.log(`[worker] ${signal}: cerrando…`);
+  clearInterval(metricsTimer);
   await worker.close();
   await queue.close();
   await pool.end();
