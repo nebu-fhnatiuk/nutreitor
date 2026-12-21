@@ -24,13 +24,13 @@ test por regla con casos positivos y negativos.
 
 ## A. Alergias e intolerancias
 
-> **Validada en [`alergenos.md`](alergenos.md)** (KAN-105) e implementada. A3 cambió: avisa si la comida tiene lactosa, sin contar gramos. La tabla de abajo queda como referencia de la propuesta original.
+> **Validada en [`alergenos.md`](alergenos.md)** (KAN-105, 2026-11-20) e implementada. A3 cambió: avisa si la comida tiene lactosa, sin contar gramos. Las fuentes se verificaron el 2026-12-21.
 
 | ID | Salta cuando… | Umbral | Nivel | Texto del aviso | Fuente | ¿Lo confirmás? |
 |---|---|---|---|---|---|---|
-| A1 | Un alimento del plan contiene un alérgeno que figura en la ficha | Cualquier cantidad | Importante | "El plan incluye {alimento}, que contiene {alérgeno}. En la ficha figura alergia a {alérgeno}." | Código Alimentario Argentino, art. 235 séptimo (alérgenos de declaración obligatoria) | |
-| A2 | Celiaquía en la ficha y un alimento del plan tiene TACC (trigo, avena, cebada, centeno) | Cualquier cantidad | Importante | "{alimento} contiene gluten (TACC). En la ficha figura celiaquía." | Ley 26.588 y CAA, art. 1383 (alimentos libres de gluten) | |
-| A3 | Intolerancia a la lactosa en la ficha y el plan suma lactosa en una misma comida | Más de 12 g de lactosa por comida | Informativa | "La comida {comida} suma unos {g} g de lactosa. Con intolerancia suele tolerarse hasta unos 12 g por toma." | EFSA NDA Panel, 2010, *Scientific Opinion on lactose thresholds in lactose intolerance and galactosaemia* | |
+| A1 | Un alimento del plan tiene un alérgeno tildado en la ficha | Cualquier cantidad | Importante | "El plan incluye {alimento}, que contiene {alérgeno}. En la ficha figura alergia a {alérgeno}." | Código Alimentario Argentino, art. 235 séptimo (alérgenos de declaración obligatoria), texto según Res. Conjunta 11-E/2017 (BO 2017-10-09). El sésamo no está en esa lista; se suma por decisión clínica. | ✓ |
+| A2 | Celiaquía tildada en la ficha y un alimento del plan tiene `tacc` (trigo, avena, cebada, centeno) | Cualquier cantidad | Importante | "{alimento} contiene gluten (TACC). En la ficha figura celiaquía." | Ley 26.588 y CAA, art. 1383 (alimento libre de gluten: hasta 10 mg/kg; texto según Res. Conjunta 32/2023, con una actualización en trámite en 2025) | ✓ |
+| A3 | Intolerancia a la lactosa tildada y una comida tiene alimentos con `lactosa` | Presencia de lactosa (sin contar gramos) | Informativa | "La comida {comida} incluye {alimentos} con lactosa. Con intolerancia suele tolerarse hasta unos 12 g por toma." | EFSA NDA Panel, *Scientific Opinion on lactose thresholds in lactose intolerance and galactosaemia*, EFSA Journal 2010;8(9):1777: no hay un umbral único; la gran mayoría tolera hasta 12 g en una sola toma | ✓ |
 
 ## B. Interacciones fármaco-nutriente
 

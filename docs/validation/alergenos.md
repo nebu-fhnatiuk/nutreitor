@@ -16,7 +16,7 @@ Decisiones ya tomadas (2026-11-20):
 ## 1. Lista de alérgenos
 
 Los del Código Alimentario Argentino (art. 235 séptimo, alérgenos de declaración
-obligatoria; verificar el texto vigente), más la lactosa, que no es un alérgeno pero
+obligatoria; texto según Res. Conjunta 11-E/2017, verificado el 2026-12-21), más la lactosa, que no es un alérgeno pero
 la usa la regla de intolerancia.
 
 | Clave | Lo que ve el profesional | Incluye | ¿Lo confirmás? |
