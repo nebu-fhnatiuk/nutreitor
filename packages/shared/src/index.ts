@@ -28,6 +28,7 @@ export * from "./command-search.js";
 export * from "./report-story.js";
 export * from "./dtos/meal-plan.dto.js";
 export * from "./dtos/plan-draft.dto.js";
+export * from "./dtos/food-log.dto.js";
 export * from "./dtos/consultation-note.dto.js";
 export * from "./plan-alerts.js";
 export * from "./dtos/adherence.dto.js";
