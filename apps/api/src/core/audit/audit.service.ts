@@ -69,6 +69,8 @@ export type AuditAction =
   | "recall.recorded"
   | "recall.updated"
   | "recall.deleted"
+  | "food_log.created"
+  | "food_log.deleted"
   | "food_frequency.recorded"
   | "food_frequency.updated"
   | "food_frequency.deleted"

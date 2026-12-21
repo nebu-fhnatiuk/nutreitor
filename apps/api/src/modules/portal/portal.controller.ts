@@ -1,10 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import {
   staffSharingSchema,
   type StaffSharingDto,
   type StaffSharingStatusDto,
   adherenceRangeSchema,
   checkinSchema,
+  saveFoodLogSchema,
+  type FoodLogDayDto,
+  type FoodLogDto,
+  type SaveFoodLogDto,
   logMealSchema,
   messagesQuerySchema,
   notificationPreferencesSchema,
@@ -36,6 +40,7 @@ import { RequireCapability } from "../../core/auth/require-capability.decorator.
 import { ZodValidationPipe } from "../../core/pipes/zod-validation.pipe.js";
 import { AdherenceService } from "../patients/adherence.service.js";
 import { ConversationsService } from "../patients/conversations.service.js";
+import { FoodLogsService } from "../patients/food-logs.service.js";
 import { ReportsService } from "../patients/reports.service.js";
 import { StaffSharingService } from "../patients/staff-sharing.service.js";
 import { PortalService } from "./portal.service.js";
@@ -53,6 +58,7 @@ export class PortalController {
     private readonly conversations: ConversationsService,
     private readonly reports: ReportsService,
     private readonly staffSharing: StaffSharingService,
+    private readonly foodLogs: FoodLogsService,
   ) {}
 
   @Get("me")
@@ -115,6 +121,26 @@ export class PortalController {
     @Body(new ZodValidationPipe(notificationPreferencesSchema)) dto: NotificationPreferencesDto,
   ): Promise<NotificationPreferencesDto> {
     return this.adherence.savePreferences(dto);
+  }
+
+  /** Registro de comidas del deportista (foto de comida, KAN-110). */
+  @Post("me/food-logs")
+  @RequireCapability("portal:self_report")
+  saveFoodLog(@Body(new ZodValidationPipe(saveFoodLogSchema)) dto: SaveFoodLogDto): Promise<FoodLogDto> {
+    return this.foodLogs.saveMine(dto);
+  }
+
+  @Get("me/food-logs")
+  @RequireCapability("portal:read")
+  myFoodLogs(@Query(new ZodValidationPipe(adherenceRangeSchema)) range: AdherenceRangeDto): Promise<FoodLogDayDto[]> {
+    return this.foodLogs.listMine(range);
+  }
+
+  @Delete("me/food-logs/:id")
+  @RequireCapability("portal:self_report")
+  async deleteFoodLog(@Param("id", new ParseUUIDPipe()) id: string): Promise<{ ok: true }> {
+    await this.foodLogs.deleteMine(id);
+    return { ok: true };
   }
 
   /** Compartir la composición corporal con el cuerpo técnico (KAN-109). */
