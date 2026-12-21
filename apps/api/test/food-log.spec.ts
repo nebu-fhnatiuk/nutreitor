@@ -3,6 +3,7 @@ import {
   foodPhotoProposalSchema,
   foodPhotoRequestSchema,
   resolveFoodPhoto,
+  saveFoodLogSchema,
   type FoodDto,
   type FoodLogDto,
 } from "@nutreitor/shared";
@@ -72,7 +73,11 @@ describe("resolveFoodPhoto: bordes", () => {
 
 describe("foodPhotoRequestSchema", () => {
   it("rechaza una imagen demasiado grande", () => {
-    expect(foodPhotoRequestSchema.safeParse({ imageBase64: "a".repeat(2_800_001), mediaType: "image/jpeg" }).success).toBe(false);
+    expect(foodPhotoRequestSchema.safeParse({ imageBase64: "a".repeat(2_800_004), mediaType: "image/jpeg" }).success).toBe(false);
+  });
+  it("rechaza un string que no es base64", () => {
+    expect(foodPhotoRequestSchema.safeParse({ imageBase64: "no es base64 !!", mediaType: "image/jpeg" }).success).toBe(false);
+    expect(foodPhotoRequestSchema.safeParse({ imageBase64: "aGk=", mediaType: "image/jpeg" }).success).toBe(true);
   });
   it("rechaza un tipo no admitido", () => {
     expect(foodPhotoRequestSchema.safeParse({ imageBase64: "aGk=", mediaType: "image/gif" }).success).toBe(false);
@@ -109,5 +114,19 @@ describe("foodLogDays", () => {
   it("ordena los días de más reciente a más antiguo", () => {
     const days = foodLogDays([log("2026-12-18", 100), log("2026-12-20", 200)], null);
     expect(days.map((d) => d.date)).toEqual(["2026-12-20", "2026-12-18"]);
+  });
+});
+
+describe("saveFoodLogSchema.loggedDate", () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const body = (loggedDate: string) => ({ loggedDate, meal: { name: "Almuerzo", items: [{ text: "Pan" }] } });
+  it("acepta hoy y mañana (holgura de huso horario)", () => {
+    expect(saveFoodLogSchema.safeParse(body(day(0))).success).toBe(true);
+    expect(saveFoodLogSchema.safeParse(body(day(1))).success).toBe(true);
+  });
+  it("rechaza pasado mañana con un mensaje en español", () => {
+    const r = saveFoodLogSchema.safeParse(body(day(2)));
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r.error?.issues)).toContain("La fecha no puede ser futura.");
   });
 });

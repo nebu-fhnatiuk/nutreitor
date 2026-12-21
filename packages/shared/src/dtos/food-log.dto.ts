@@ -24,7 +24,7 @@ export const FOOD_PHOTO_UNCERTAINTY_PCT = 20;
 
 export const foodPhotoRequestSchema = z.object({
   /** Base64 de la imagen ya reducida en el navegador (el body JSON admite 3 MB). */
-  imageBase64: z.string().min(1).max(2_800_000),
+  imageBase64: z.string().min(1).max(2_800_000).base64("La imagen no es un base64 válido."),
   mediaType: z.enum(["image/jpeg", "image/png", "image/webp"]),
 });
 export type FoodPhotoRequestDto = z.infer<typeof foodPhotoRequestSchema>;
@@ -75,8 +75,16 @@ export function resolveFoodPhoto(
   return { items, unresolved: [...unresolved] };
 }
 
+/** Hoy + 1 día (UTC): holgura por huso horario; más allá es una fecha futura. */
+function maxLoggedDate(): string {
+  return new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+}
+
 export const saveFoodLogSchema = z.object({
-  loggedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "fecha esperada YYYY-MM-DD"),
+  loggedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "fecha esperada YYYY-MM-DD")
+    .refine((d) => d <= maxLoggedDate(), "La fecha no puede ser futura."),
   meal: planMealSchema.extend({
     items: planMealSchema.shape.items.min(1, "Cargá al menos un alimento.").max(20),
   }),
