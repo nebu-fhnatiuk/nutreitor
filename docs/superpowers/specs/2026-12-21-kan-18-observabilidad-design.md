@@ -102,10 +102,12 @@ La usuaria aprobó el enfoque 1.
 
 ### Métrica de la cola del worker (`apps/worker`)
 
-El worker publica cada 60 s una línea de log en **Embedded Metric Format** (JSON por
-stdout; el driver `awslogs` la lleva a CloudWatch y CloudWatch la convierte en métrica),
-con los conteos de la cola `notifications` de BullMQ: `waiting`, `delayed`, `active` y
-`failed`. Namespace `Nutreitor/Worker`, dimensión `Environment`. Sin SDK nuevo. Si falla
+El worker publica cada 60 s una línea JSON en su log con los conteos de la cola
+`notifications` de BullMQ (`waiting`, `delayed`, `active`) y los fallos finales desde la
+última línea. Un **metric filter** de CloudWatch sobre `/ecs/<name>/worker` la convierte
+en métricas `QueueWaiting` y `JobsFailedFinal`, namespace `Nutreitor/<name>`. Sin SDK
+nuevo. (Se descartó Embedded Metric Format: el driver `awslogs` de Fargate no garantiza
+la extracción.) Si falla
 la lectura de Redis, la línea no se emite (la alarma no dispara por datos faltantes; la
 caída de Redis la cubre su propia alarma y los errores de la app).
 
@@ -205,8 +207,8 @@ la tabla. `terraform.tfvars.example` documenta `alarm_email`.
    `migrate` vienen de secretos y no se pisan con `--overrides`. `restore-check.ts` lee
    `DATABASE_OWNER_URL` (del secreto) y reemplaza el host por `RESTORE_DB_HOST`, que sí
    se pasa como override de entorno. No cambia el módulo `ecs`.
-3. **Dimensión `Environment`:** la task definition del worker suma una variable
-   `METRICS_ENVIRONMENT = var.name` en `modules/stack`.
+3. **Entorno de la métrica:** no hace falta una variable nueva en el worker; el
+   namespace del metric filter lleva el nombre del entorno (`Nutreitor/<name>`).
 4. **Jobs fallidos:** el conteo `failed` de BullMQ es acumulado (los fallidos se borran a
    los 7 días, `removeOnFail`). En su lugar, el worker cuenta los fallos **finales** (el
    último intento, que ya detecta en `main.ts`) y publica `JobsFailedFinal` como suma
