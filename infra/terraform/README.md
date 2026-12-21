@@ -17,6 +17,8 @@ modules/
   data/           RDS Postgres 17 y ElastiCache Redis 7
   edge/           ACM, ALB, CloudFront (raíz y *.dominio), landing en S3, Route 53
   ecs/            cluster, ECR, logs, IAM y servicios (web, api, agents, worker) + migrate
+  logs/           bucket de logs de acceso y de red (ALB, CloudFront, flow logs)
+  observability/  alarmas de CloudWatch y EventBridge → SNS → mail
 envs/
   staging/        staging.nutreitor.com, chico (Spot, single-AZ)
   prod/           nutreitor.com, Multi-AZ y autoscaling
@@ -158,8 +160,19 @@ flowchart LR
 - **Activar Bedrock** (KAN-52, con el BAA y el consentimiento): `bedrock_enabled = true`
   y `bedrock_model_ids` con los modelos permitidos.
 - **Activar SES** (KAN-17): `mail_provider = "ses"` y `ses_identity_arns`.
+- **Alarmas** (ADR 0056): `alarm_email` va en `terraform.tfvars`. Después del primer
+  `apply`, confirmar el mail de suscripción de AWS: sin eso no llega ninguna alarma.
+  Probar con `aws cloudwatch set-alarm-state` (ver el
+  [runbook](../../docs/operations/runbook.md)).
+- **WAF**: arranca en `waf_mode = "count"`; pasar a `"block"` después de una semana sin
+  falsos positivos.
+- **Simulacro de restore**: `infra/scripts/restore-drill.sh <staging|prod>` (con
+  `DRY_RUN=1` imprime los comandos). Anotar el resultado en
+  [restore-drill.md](../../docs/operations/restore-drill.md).
+- **Tests de los módulos**: `terraform -chdir=modules/<módulo> test` (providers
+  simulados, no tocan AWS; corren en CI).
 
 ## Pendiente antes de prod
 
-- Logs de acceso del ALB, flow logs, alarmas y WAF (KAN-18).
+- Aplicar la observabilidad (KAN-18) y medir el primer simulacro de restore.
 - Pipeline de deploy desde GitHub Actions (KAN-89).
