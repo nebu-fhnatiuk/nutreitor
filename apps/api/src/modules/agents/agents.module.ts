@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 
 import { AuthModule } from "../../core/auth/auth.module.js";
 import { FoodsModule } from "../foods/foods.module.js";
-import { AgentsController, PortalAgentsController } from "./agents.controller.js";
+import { AgentsController, PortalAgentsController, PortalFoodPhotoController } from "./agents.controller.js";
 import { AgentsService } from "./agents.service.js";
 
 /**
@@ -11,7 +11,7 @@ import { AgentsService } from "./agents.service.js";
  */
 @Module({
   imports: [AuthModule, FoodsModule],
-  controllers: [AgentsController, PortalAgentsController],
+  controllers: [AgentsController, PortalAgentsController, PortalFoodPhotoController],
   providers: [AgentsService],
 })
 export class AgentsModule {}

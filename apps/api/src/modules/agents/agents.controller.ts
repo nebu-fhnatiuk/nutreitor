@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import {
   agentChatSchema,
+  foodPhotoRequestSchema,
+  foodSearchSchema,
   planDraftRequestSchema,
   portalAgentChatSchema,
   type AgentChatDto,
@@ -8,6 +10,10 @@ import {
   type AgentConsentDto,
   type AgentConversationDetailDto,
   type AgentConversationSummaryDto,
+  type FoodDto,
+  type FoodPhotoAnalysisDto,
+  type FoodPhotoRequestDto,
+  type FoodSearchQuery,
   type PlanDraftDto,
   type PlanDraftRequestDto,
   type PortalAgentChatDto,
@@ -19,6 +25,7 @@ import { JwtAuthGuard } from "../../core/auth/guards/jwt-auth.guard.js";
 import { RequireCapability } from "../../core/auth/require-capability.decorator.js";
 import { RequireModule } from "../../core/auth/require-module.decorator.js";
 import { ZodValidationPipe } from "../../core/pipes/zod-validation.pipe.js";
+import { FoodsService } from "../foods/foods.service.js";
 import { AgentsService } from "./agents.service.js";
 
 /**
@@ -96,5 +103,36 @@ export class PortalAgentsController {
     @Body(new ZodValidationPipe(portalAgentChatSchema)) dto: PortalAgentChatDto,
   ): Promise<AgentChatResponse> {
     return this.agents.chatAsPatient(dto);
+  }
+}
+
+/**
+ * Foto de comida del deportista (KAN-110). Misma capability que los asistentes: el
+ * paciente no tiene `food:read`, así que el buscador de alimentos para corregir lo
+ * que reconoció la IA cuelga de acá.
+ */
+@Controller("portal/me")
+@UseGuards(JwtAuthGuard, CapabilityGuard, ModuleGuard)
+@RequireModule("agents")
+export class PortalFoodPhotoController {
+  constructor(
+    private readonly agents: AgentsService,
+    private readonly foods: FoodsService,
+  ) {}
+
+  @Post("food-photo")
+  @RequireCapability("portal:agent")
+  analyze(
+    @Body(new ZodValidationPipe(foodPhotoRequestSchema)) dto: FoodPhotoRequestDto,
+  ): Promise<FoodPhotoAnalysisDto> {
+    return this.agents.analyzeFoodPhoto(dto);
+  }
+
+  @Get("foods")
+  @RequireCapability("portal:agent")
+  searchFoods(
+    @Query(new ZodValidationPipe(foodSearchSchema)) query: FoodSearchQuery,
+  ): Promise<FoodDto[]> {
+    return this.foods.search(query);
   }
 }

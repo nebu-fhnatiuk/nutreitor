@@ -112,4 +112,35 @@ describe("Agentes — autorización del gateway", () => {
       asPatient(() => svc.chatAsPatient({ agent: "chef", message: "hola" })),
     ).rejects.not.toBeInstanceOf(ForbiddenException);
   });
+
+  describe("foto de comida", () => {
+    const PHOTO = { imageBase64: "AAAA", mediaType: "image/jpeg" as const };
+    const PATIENT_ROW = D1_ASSIGNED;
+
+    it("sin consentimiento vigente → Forbidden", async () => {
+      await ownerDb.delete(agentConsents).where(eq(agentConsents.patientId, PATIENT_ROW));
+      await expect(asPatient(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it("con un consentimiento de la versión vieja (texto anterior) → Forbidden", async () => {
+      await ownerDb.delete(agentConsents).where(eq(agentConsents.patientId, PATIENT_ROW));
+      await ownerDb.insert(agentConsents).values({
+        tenantId: SEED.orgDemo.id,
+        region: SEED.orgDemo.region,
+        patientId: PATIENT_ROW,
+        version: "2026-06-05",
+      });
+      await expect(asPatient(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it("un usuario sin ficha de paciente → NotFound", async () => {
+      await expect(asPro(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
 });

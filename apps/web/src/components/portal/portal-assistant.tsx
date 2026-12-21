@@ -270,6 +270,10 @@ function ConsentGate({
           </li>
           <li>PSICO está disponible cuando tenés un profesional asignado.</li>
           <li>
+            Las fotos de comida se analizan con IA para estimar lo que comiste y{" "}
+            <b>no se guardan</b>.
+          </li>
+          <li>
             Si estás en peligro, llamá al <b>135</b> (Centro de Asistencia al Suicida) o
             al <b>911</b>.
           </li>

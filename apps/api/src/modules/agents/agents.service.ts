@@ -15,12 +15,16 @@ import {
   type AgentConsentDto,
   type AgentConversationDetailDto,
   type AgentConversationSummaryDto,
+  foodPhotoProposalSchema,
+  type FoodPhotoAnalysisDto,
+  type FoodPhotoRequestDto,
   type MealPlanBody,
   normalizeMealPlanBody,
   planDraftProposalSchema,
   type PlanDraftDto,
   type PlanDraftRequestDto,
   type PortalAgentChatDto,
+  resolveFoodPhoto,
   resolvePlanDraft,
 } from "@nutreitor/shared";
 import {
@@ -164,6 +168,37 @@ export class AgentsService {
       conversationId: dto.conversationId ?? null,
       message: dto.message,
     });
+  }
+
+  /**
+   * Foto de comida (KAN-110): el modelo propone slugs + gramos; acá se valida, se
+   * resuelve contra el catálogo y los macros salen de la base (nunca del modelo).
+   * La foto viaja en el request y se descarta: no se guarda en ningún lado.
+   */
+  async analyzeFoodPhoto(dto: FoodPhotoRequestDto): Promise<FoodPhotoAnalysisDto> {
+    await this.tenantDb.run(async (tx) => {
+      const patient = await this.resolveMyPatient(tx);
+      if (!(await this.hasConsent(tx, patient.id))) {
+        throw new ForbiddenException("Necesitás aceptar el uso de asistentes primero.");
+      }
+    });
+    await this.assertWithinBudget();
+    const res = await this.post<{
+      model: string;
+      status: "ok" | "error";
+      proposal: unknown;
+    }>("/food-photo", dto);
+    if (res.status !== "ok") {
+      throw new ServiceUnavailableException("No pudimos analizar la foto. Probá de nuevo en un rato.");
+    }
+    const proposal = foodPhotoProposalSchema.safeParse(res.proposal);
+    if (!proposal.success) throw new BadGatewayException("No pudimos leer el análisis de la foto.");
+    const slugs = [
+      ...new Set(proposal.data.items.flatMap((i) => (i.slug ? [i.slug] : []))),
+    ];
+    const catalog = await this.foods.catalogBySlugs(slugs);
+    const { items, unresolved } = resolveFoodPhoto(proposal.data, catalog);
+    return { foodFound: proposal.data.foodFound, items, unresolved, model: res.model };
   }
 
   // ── Consentimiento del paciente ─────────────────────────────────────────────
