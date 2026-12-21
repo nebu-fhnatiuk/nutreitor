@@ -187,7 +187,14 @@ export class AgentsService {
       model: string;
       status: "ok" | "error";
       proposal: unknown;
-    }>("/food-photo", dto);
+    }>("/food-photo", dto, (status) =>
+      status === 429
+        ? new HttpException(
+            "Llegaste al límite de análisis por ahora. Probá de nuevo en un rato.",
+            HttpStatus.TOO_MANY_REQUESTS,
+          )
+        : new ServiceUnavailableException("No pudimos analizar la foto. Probá de nuevo en un rato."),
+    );
     if (res.status !== "ok") {
       throw new ServiceUnavailableException("No pudimos analizar la foto. Probá de nuevo en un rato.");
     }
@@ -368,7 +375,12 @@ export class AgentsService {
   }
 
   /** Firma el contexto de tenant y hace el POST al servicio Python. */
-  private async post<T>(path: string, payload: unknown): Promise<T> {
+  private async post<T>(
+    path: string,
+    payload: unknown,
+    /** Opcional: mapea un no-2xx del servicio a un error propio (mensaje apto para la persona). */
+    mapHttpError?: (status: number) => HttpException,
+  ): Promise<T> {
     const ctx = getTenantContext();
     const { user } = getAuth();
     // Se firma SIEMPRE con el primary (primer secreto de la lista de rotación).
@@ -393,6 +405,7 @@ export class AgentsService {
       throw new ServiceUnavailableException("El servicio de agentes no está disponible.");
     }
     if (!res.ok) {
+      if (mapHttpError) throw mapHttpError(res.status);
       throw new ServiceUnavailableException(
         `El servicio de agentes respondió ${res.status}.`,
       );
