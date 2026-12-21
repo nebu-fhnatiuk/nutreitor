@@ -2,3 +2,4 @@
 account_id = "000000000000"
 zone_id    = "Z0000000000000000000"
 image_tag  = "<sha del commit>"
+alarm_email = "alertas@example.com" # a quién le llegan las alarmas (confirmar el mail de AWS)

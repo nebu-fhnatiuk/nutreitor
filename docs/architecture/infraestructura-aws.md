@@ -300,6 +300,41 @@ sequenceDiagram
 | Logs | 14 días | 90 días |
 | Protección contra borrado | no | RDS, ALB y secretos (30 días de recuperación) |
 
+## Observabilidad y recuperación (KAN-18)
+
+Escrito en Terraform, **todavía sin aplicar en staging** ([ADR 0056](../decisions/0056-observabilidad-y-recuperacion.md)). El detalle de cada
+alarma y qué hacer está en el [runbook](../operations/runbook.md).
+
+```mermaid
+flowchart LR
+  subgraph metricas [Métricas]
+    alb[ALB] & cf[CloudFront] & rds[(RDS)] & redis[(Redis)] --> cw[CloudWatch<br/>13 alarmas]
+    worker[worker] -->|línea JSON por minuto| lg[Logs del worker]
+    lg -->|metric filters| cw
+  end
+  ecs[ECS: deploy fallido<br/>o tareas que no arrancan] --> eb[EventBridge]
+  cw -->|ALARM y OK| sns[SNS cifrado<br/>entorno-alarms]
+  eb --> sns
+  sns -->|email| mail((Mail))
+  subgraph logs [Logs de acceso y de red]
+    alb -->|alb/| s3[(S3 entorno-logs<br/>30 / 365 días)]
+    cf -->|cloudfront/ · sin query| s3
+    vpc[VPC flow logs] -->|vpc/| s3
+  end
+  waf[WAF<br/>count → block] -.->|delante de| cf
+```
+
+- **Módulos nuevos:** `logs` (bucket, política para ALB y para la entrega de logs) y
+  `observability` (topic, suscripción, metric filters, alarmas y regla de
+  EventBridge). `edge` suma el WAF y los logs de CloudFront; `network`, los flow logs.
+- **Variables por entorno:** `alarm_email` (en `terraform.tfvars`, nunca en el repo),
+  `access_logs_retention_days` (30 / 365), `db_connections_alarm_threshold` (76 / 306,
+  ~80 % del máximo de conexiones de la clase) y `waf_mode` (`count` por defecto).
+- **Restore probado:** [`infra/scripts/restore-drill.sh`](../../infra/scripts/restore-drill.sh)
+  restaura a una instancia aparte, chequea los datos y mide RPO (objetivo ≤ 5 min) y
+  RTO (≤ 1 h). Ver [restore-drill.md](../operations/restore-drill.md).
+- **Costo:** unos US$ 13–15 por mes por entorno, casi todo del WAF.
+
 ## Operación
 
 Los comandos completos están en el [README de infra](../../infra/terraform/README.md).
@@ -323,13 +358,17 @@ Los comandos completos están en el [README de infra](../../infra/terraform/READ
 - **Activar Bedrock** (con el BAA y el consentimiento, KAN-52): `bedrock_enabled` y
   `bedrock_model_ids`.
 - **Activar SES** (KAN-17): `mail_provider = "ses"` y `ses_identity_arns`.
+- **Alarmas:** confirmar la suscripción del mail después del primer `apply`; qué hacer
+  con cada alarma, en el [runbook](../operations/runbook.md).
+- **Simulacro de restore:** `infra/scripts/restore-drill.sh <entorno>`, una vez por
+  trimestre ([restore-drill.md](../operations/restore-drill.md)).
 
 ## Qué falta
 
 | Qué | Ticket |
 |---|---|
 | Pipeline de deploy desde GitHub Actions (build, ECR, `apply`, `migrate`, landing) | KAN-89 |
-| Logs de acceso del ALB y CloudFront, flow logs, alarmas, WAF, restore probado | KAN-18 |
+| Aplicar la observabilidad en staging y medir el primer simulacro de restore | KAN-18 |
 | Dominio verificado en SES | KAN-17 |
 | Permisos y cuotas de Bedrock | KAN-52 |
 | pgBouncer: queda afuera hasta que las conexiones lo pidan (ver ADR 0047) | — |

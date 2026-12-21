@@ -52,3 +52,5 @@ __pycache__/
 *.tfplan
 terraform.tfvars
 crash.log
+# Lock files de los tests de módulos (sólo las raíces envs/ y bootstrap/ fijan versiones)
+infra/terraform/modules/**/.terraform.lock.hcl

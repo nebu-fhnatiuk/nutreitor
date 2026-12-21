@@ -137,3 +137,24 @@ variable "agents_monthly_token_cap" {
   type        = number
   default     = 0
 }
+
+variable "alarm_email" {
+  description = "Dirección que recibe las alarmas (KAN-18). Va en terraform.tfvars, nunca en el repo."
+  type        = string
+}
+
+variable "waf_mode" {
+  description = "count (calibrar) o block."
+  type        = string
+  default     = "count"
+}
+
+variable "access_logs_retention_days" {
+  description = "Días que se guardan los logs de acceso y de red en el bucket de logs."
+  type        = number
+}
+
+variable "db_connections_alarm_threshold" {
+  description = "Conexiones a RDS a partir de las que avisa (~80 % de max_connections de la clase)."
+  type        = number
+}

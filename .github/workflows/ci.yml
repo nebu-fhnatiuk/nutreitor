@@ -100,3 +100,11 @@ jobs:
             terraform -chdir=infra/terraform/$d init -backend=false -input=false
             terraform -chdir=infra/terraform/$d validate
           done
+      # Módulos con tests (mock_provider): no tocan AWS.
+      - name: Test
+        run: |
+          for d in infra/terraform/modules/*/tests; do
+            m=$(dirname "$d")
+            terraform -chdir="$m" init -backend=false -input=false
+            terraform -chdir="$m" test
+          done

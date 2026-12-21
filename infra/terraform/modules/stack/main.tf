@@ -49,6 +49,22 @@ resource "aws_kms_key" "this" {
           ArnLike = { "kms:EncryptionContext:aws:logs:arn" = "arn:aws:logs:${local.region}:${local.account_id}:log-group:*" }
         }
       },
+      # El topic de alarmas está cifrado: CloudWatch y EventBridge necesitan la llave
+      # para publicar (KAN-18).
+      {
+        Sid       = "CloudWatchAlarms"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+      },
+      {
+        Sid       = "EventBridge"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+      },
     ]
   })
 }
@@ -58,14 +74,24 @@ resource "aws_kms_alias" "this" {
   target_key_id = aws_kms_key.this.key_id
 }
 
+# ── Logs de acceso y de red (KAN-18) ──────────────────────────────────────────
+
+module "logs" {
+  source              = "../logs"
+  name                = var.name
+  retention_days      = var.access_logs_retention_days
+  deletion_protection = var.deletion_protection
+}
+
 # ── Red ───────────────────────────────────────────────────────────────────────
 
 module "network" {
-  source     = "../network"
-  name       = var.name
-  cidr       = var.vpc_cidr
-  azs        = var.azs
-  nat_per_az = var.nat_per_az
+  source          = "../network"
+  name            = var.name
+  cidr            = var.vpc_cidr
+  azs             = var.azs
+  nat_per_az      = var.nat_per_az
+  logs_bucket_arn = module.logs.bucket_arn
 }
 
 # ── Security groups ───────────────────────────────────────────────────────────
@@ -235,6 +261,9 @@ module "edge" {
   public_subnet_ids     = module.network.public_subnet_ids
   alb_security_group_id = local.sg.alb
   deletion_protection   = var.deletion_protection
+  logs_bucket           = module.logs.bucket
+  logs_bucket_arn       = module.logs.bucket_arn
+  waf_mode              = var.waf_mode
 }
 
 # ── Servicios ─────────────────────────────────────────────────────────────────
@@ -331,4 +360,22 @@ module "ecs" {
       DATABASE_AGENTS_URL  = local.db_secret.agents
     }
   }
+}
+
+# ── Alarmas por mail (KAN-18) ─────────────────────────────────────────────────
+
+module "observability" {
+  source                         = "../observability"
+  name                           = var.name
+  kms_key_arn                    = aws_kms_key.this.arn
+  alarm_email                    = var.alarm_email
+  alb_arn_suffix                 = module.edge.alb_arn_suffix
+  target_group_arn_suffix        = module.edge.target_group_arn_suffix
+  distribution_ids               = { root = module.edge.root_distribution_id, app = module.edge.app_distribution_id }
+  db_instance_id                 = module.data.db_instance_id
+  db_allocated_storage_gb        = var.db_allocated_storage_gb
+  db_connections_alarm_threshold = var.db_connections_alarm_threshold
+  redis_cluster_ids              = module.data.redis_cluster_ids
+  ecs_cluster_name               = module.ecs.cluster_name
+  worker_log_group_name          = module.ecs.log_group_names["worker"]
 }

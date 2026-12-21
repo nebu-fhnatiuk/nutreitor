@@ -25,3 +25,12 @@ output "site_bucket" {
 output "site_distribution_id" {
   value = module.edge.root_distribution_id
 }
+
+output "alarms_topic_arn" {
+  value = module.observability.topic_arn
+}
+
+# Para el simulacro de restore (infra/scripts/restore-drill.sh).
+output "db_instance_id" {
+  value = module.data.db_instance_id
+}

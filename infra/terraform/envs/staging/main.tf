@@ -15,6 +15,11 @@ variable "image_tag" {
   type = string
 }
 
+variable "alarm_email" {
+  description = "Dirección que recibe las alarmas. Va en terraform.tfvars (ignorado por git)."
+  type        = string
+}
+
 module "stack" {
   source = "../../modules/stack"
   providers = {
@@ -38,6 +43,13 @@ module "stack" {
   redis_node_type             = "cache.t4g.micro"
   redis_replicas              = 0
   deletion_protection         = false
+
+  # Observabilidad (KAN-18, ADR 0056).
+  alarm_email                = var.alarm_email
+  access_logs_retention_days = 30
+  # max_connections de RDS Postgres = LEAST(DBInstanceClassMemory/9531392, 5000);
+  # DBInstanceClassMemory es algo menos que la RAM nominal (db.t4g.micro: 1 GiB → ~0,85 GiB útiles / 9531392 ≈ 95 → 80 % ≈ 76).
+  db_connections_alarm_threshold = 76
 
   image_tag          = var.image_tag
   use_spot           = true

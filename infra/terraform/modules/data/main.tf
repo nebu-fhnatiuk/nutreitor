@@ -170,3 +170,14 @@ output "db_port" {
 output "redis_url" {
   value = "rediss://${aws_elasticache_replication_group.this.primary_endpoint_address}:6379"
 }
+
+output "db_instance_id" {
+  value = aws_db_instance.this.identifier
+}
+
+# Ids de los nodos, armados como los nombra ElastiCache (<grupo>-001, -002…) en vez de
+# leer member_clusters: las alarmas los usan como claves de for_each y tienen que
+# conocerse en el plan, también en el primer apply.
+output "redis_cluster_ids" {
+  value = [for i in range(1 + var.redis_replicas) : format("%s-%03d", aws_elasticache_replication_group.this.replication_group_id, i + 1)]
+}

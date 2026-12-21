@@ -21,6 +21,17 @@ variable "nat_per_az" {
   type        = bool
 }
 
+variable "logs_bucket_arn" {
+  description = "Bucket de logs del entorno (módulo logs): los flow logs van a vpc/."
+  type        = string
+}
+
+variable "flow_logs_traffic_type" {
+  description = "ALL, ACCEPT o REJECT. Si el costo no cierra, se baja a REJECT (ADR 0056)."
+  type        = string
+  default     = "ALL"
+}
+
 locals {
   nat_count = var.nat_per_az ? length(var.azs) : 1
 }
@@ -135,6 +146,16 @@ resource "aws_vpc_endpoint" "s3" {
   vpc_endpoint_type = "Gateway"
   route_table_ids   = aws_route_table.private[*].id
   tags              = { Name = "${var.name}-s3" }
+}
+
+# VPC flow logs a S3 (KAN-18): rastro de red para investigar incidentes.
+resource "aws_flow_log" "vpc" {
+  vpc_id                   = aws_vpc.this.id
+  traffic_type             = var.flow_logs_traffic_type
+  log_destination_type     = "s3"
+  log_destination          = "${var.logs_bucket_arn}/vpc/"
+  max_aggregation_interval = 600
+  tags                     = { Name = "${var.name}-vpc" }
 }
 
 output "vpc_id" {
