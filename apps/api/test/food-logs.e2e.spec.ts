@@ -21,7 +21,7 @@ const OWNER_URL = process.env.DATABASE_OWNER_URL!;
 const T: AuthOrg = { ...SEED.orgDemo };
 const PRO_USER = "00000000-0000-0000-0000-0000000000f2";
 const ATHLETE_USER = "00000000-0000-0000-0000-0000000000f3"; // ficha D1
-const OTHER_USER = "00000000-0000-0000-0000-0000000000f9"; // ficha D2 (mismo tenant, sin asignar)
+const OTHER_USER = "5c0de110-0000-4000-8000-00000000f001"; // ficha D2 (mismo tenant, sin asignar)
 const D1 = "00000000-0000-0000-0000-0000000000d1"; // asignado a pro@demo
 const D2 = "00000000-0000-0000-0000-0000000000d2"; // sin asignar
 
@@ -30,6 +30,7 @@ let appPool: pg.Pool;
 let owner: Database;
 let ownerPool: pg.Pool;
 let svc: FoodLogsService;
+const PLAN_MARKER = "food-logs-e2e";
 let originalPlanBody: unknown;
 const activePlan = () => and(eq(mealPlans.patientId, D1), eq(mealPlans.status, "active"));
 
@@ -56,12 +57,15 @@ beforeAll(async () => {
   ({ db: appDb, pool: appPool } = createDb(APP_URL));
   ({ db: owner, pool: ownerPool } = createDb(OWNER_URL));
   await owner.delete(foodLogs).where(inArray(foodLogs.patientId, [D1, D2]));
-  await owner.insert(users).values({ id: OTHER_USER, email: "otro-deportista@demo.test", fullName: "Otro Deportista", hashedPassword: "x" }).onConflictDoNothing();
+  await owner.insert(users).values({ id: OTHER_USER, email: "food-logs-athlete@demo.test", fullName: "Otro Deportista", hashedPassword: "x" }).onConflictDoNothing();
+  // Autocuración: D2 se vincula siempre al deportista propio de este spec, venga como venga.
   await owner.update(patients).set({ userId: OTHER_USER }).where(eq(patients.id, D2));
   // El plan activo de D1 lo tocan otros tests: este fija su propio objetivo y lo restaura.
   const [plan] = await owner.select({ body: mealPlans.body }).from(mealPlans).where(activePlan()).limit(1);
-  originalPlanBody = plan?.body;
-  await owner.update(mealPlans).set({ body: { layout: "day", day: { meals: [] }, targets: { kcal: 1900 } } }).where(activePlan());
+  const polluted = (plan?.body as { generalNotes?: string } | undefined)?.generalNotes === PLAN_MARKER;
+  originalPlanBody = polluted ? { layout: "day", day: { meals: [] } } : plan?.body;
+  if (polluted) await owner.update(mealPlans).set({ body: originalPlanBody as never }).where(activePlan());
+  await owner.update(mealPlans).set({ body: { layout: "day", day: { meals: [] }, targets: { kcal: 1900 }, generalNotes: PLAN_MARKER } }).where(activePlan());
   svc = new FoodLogsService(new TenantDbService(appDb), new AuditService());
 });
 

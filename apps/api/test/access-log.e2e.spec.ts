@@ -18,6 +18,7 @@ import { AdherenceController } from "../src/modules/patients/adherence.controlle
 import { AnthropometryController } from "../src/modules/patients/anthropometry.controller.js";
 import { ConversationsController } from "../src/modules/patients/conversations.controller.js";
 import { EnergyController } from "../src/modules/patients/energy.controller.js";
+import { FoodLogsController } from "../src/modules/patients/food-logs.controller.js";
 import { FoodFrequencyController } from "../src/modules/patients/food-frequency.controller.js";
 import { GroupsController } from "../src/modules/patients/groups.controller.js";
 import { GroupHydrationController, HydrationController } from "../src/modules/patients/hydration.controller.js";
@@ -123,6 +124,7 @@ describe("qué lecturas quedan marcadas", () => {
     [MealPlansController, "list", "plan"],
     [RecallsController, "list", "recalls"],
     [FoodFrequencyController, "list", "food_frequency"],
+    [FoodLogsController, "list", "food_logs"],
     [HydrationController, "list", "sweat_tests"],
     [GroupHydrationController, "summary", "sweat_tests"],
     [EnergyController, "list", "energy"],
@@ -152,6 +154,14 @@ describe("registro", () => {
     const rows = await rowsFor(D1, "metrics");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ actorUserId: PRO_USER, actorRole: "professional", tenantId: SEED.orgDemo.id });
+  });
+
+  it("la lectura del registro de comidas queda como food_logs (el CHECK de la tabla lo admite)", async () => {
+    const meta = Reflect.getMetadata(ACCESS_LOG_KEY, FoodLogsController.prototype.list) as AccessLogSpec;
+    await as(PRO_USER, "professional", () => log.recordRead(meta, { patientId: D1 }));
+    const rows = await rowsFor(D1, "food_logs");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorUserId: PRO_USER, actorRole: "professional" });
   });
 
   it("una fila por ventana de 15 minutos", async () => {

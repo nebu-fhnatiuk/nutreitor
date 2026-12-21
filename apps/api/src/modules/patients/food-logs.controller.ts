@@ -15,7 +15,7 @@ export class FoodLogsController {
   constructor(private readonly foodLogs: FoodLogsService) {}
 
   @Get()
-  @LogsAccess("adherence", { patientParam: "patientId" })
+  @LogsAccess("food_logs", { patientParam: "patientId" })
   @RequireCapability("plan:read")
   list(
     @Param("patientId", ParseUUIDPipe) patientId: string,
