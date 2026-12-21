@@ -20,6 +20,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 from .context import verify_agent_context
+from .food_photo import analyze as analyze_food_photo
 from .inference import INFERENCE_PROVIDER, infer
 from .plan_draft import load_catalog, propose
 
@@ -65,6 +66,11 @@ class PlanDraftRequest(BaseModel):
     patientId: str
     targets: dict | None = None
     instructions: str | None = None
+
+
+class FoodPhotoRequest(BaseModel):
+    imageBase64: str
+    mediaType: str
 
 
 @app.get("/health")
@@ -159,6 +165,40 @@ def plan_draft(body: PlanDraftRequest, x_agent_context: str | None = Header(defa
 
     return {
         "conversationId": conversation_id,
+        "model": result.model,
+        "status": "error" if proposal is None else "ok",
+        "proposal": proposal,
+    }
+
+
+@app.post("/food-photo")
+def food_photo(body: FoodPhotoRequest, x_agent_context: str | None = Header(default=None)) -> dict:
+    """Propone qué hay en la foto de una comida (slugs del catálogo + gramos). La API
+    resuelve contra el catálogo y calcula los macros. Mismo pipeline que /plan-draft
+    (contexto firmado, RLS, tope) pero SIN conversación ni mensajes: la foto no se
+    persiste ni se loguea; solo queda el run (audit)."""
+    ctx = verify_agent_context(x_agent_context or "", AGENTS_SHARED_SECRETS)
+    if ctx is None:
+        raise HTTPException(status_code=401, detail="Contexto inválido.")
+    if body.mediaType not in ("image/jpeg", "image/png", "image/webp"):
+        raise HTTPException(status_code=400, detail="Tipo de imagen no admitido.")
+
+    started = time.monotonic()
+    with psycopg.connect(DATABASE_AGENTS_URL) as conn:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select set_config('app.current_tenant_id', %s, true)",
+                    (ctx.tenant_id, ),
+                )
+                _check_budget(cur)
+                proposal, result = analyze_food_photo(
+                    body.imageBase64, body.mediaType, load_catalog(cur)
+                )
+                latency_ms = int((time.monotonic() - started) * 1000)
+                _insert_run(cur, ctx, None, "food_photo", result, latency_ms)
+
+    return {
         "model": result.model,
         "status": "error" if proposal is None else "ok",
         "proposal": proposal,
