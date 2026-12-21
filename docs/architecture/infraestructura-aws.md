@@ -241,7 +241,8 @@ funciona algo, se toca el módulo, y el cambio aplica a los dos entornos.**
   excepciones que se activan por variable:
   - **agents → Bedrock** (`bedrock_enabled`): sólo `InvokeModel` sobre los modelos
     listados, en us-east-1. Con un perfil de inferencia `us.`, cubre las regiones de
-    EE.UU.;
+    EE.UU. Se usa sólo el perfil US: ni `eu.` ni `global.`
+    ([ADR 0057](../decisions/0057-perfil-de-inferencia-bedrock.md));
   - **worker → SES** (`ses_identity_arns`): sólo enviar desde las identidades
     listadas.
 
