@@ -73,7 +73,8 @@ post-hoc por naturaleza: los tokens se conocen después, así que se mide lo
 
 - **A favor**: PHI no sale de AWS; sin proveedor nuevo; costo acotado y observable por
   tenant; activación es flip de flag + credenciales, sin re-arquitectura.
-- **En contra / pendiente**: Claude en Bedrock hoy vive en regiones **US** → hay
+- **En contra / pendiente**: Claude en Bedrock hoy vive en regiones **US** (perfil de
+  inferencia US, ver [ADR 0057](./0057-perfil-de-inferencia-bedrock.md)) → hay
   transferencia internacional igual (decisión legal, no técnica). El tope por tenant
   usa un valor **global** por env; un override por-tenant (columna/tabla) queda para
   cuando haga falta tarifar distinto. La llamada Bedrock real **no está probada en
