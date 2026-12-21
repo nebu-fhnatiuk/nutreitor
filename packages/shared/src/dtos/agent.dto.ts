@@ -6,7 +6,7 @@ import { z } from "zod";
  * llega en su fase; el schema ya contempla los tres `kind`.
  */
 
-export const agentKinds = ["nutri", "chef", "psico"] as const;
+export const agentKinds = ["nutri", "chef", "psico", "food_photo"] as const;
 export type AgentKind = (typeof agentKinds)[number];
 
 /**

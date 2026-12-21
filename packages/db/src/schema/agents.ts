@@ -20,7 +20,7 @@ import { patients } from "./patients.js";
  * (sin BYPASSRLS), ver ADR 0013 y migración 0023. `agent_runs` es audit append-only.
  */
 
-export const agentKind = pgEnum("agent_kind", ["nutri", "chef", "psico"]);
+export const agentKind = pgEnum("agent_kind", ["nutri", "chef", "psico", "food_photo"]);
 export const agentMessageRole = pgEnum("agent_message_role", ["user", "assistant"]);
 
 export const agentConversations = pgTable(

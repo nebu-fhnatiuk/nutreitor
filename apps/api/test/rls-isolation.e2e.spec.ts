@@ -1,4 +1,4 @@
-import { createDb, patients, withTenant, type Database } from "@nutreitor/db";
+import { createDb, foodLogs, patients, withTenant, type Database } from "@nutreitor/db";
 import { runMigrations } from "@nutreitor/db/migrate";
 import { runSeed, SEED } from "@nutreitor/db/seed";
 import { eq } from "drizzle-orm";
@@ -94,5 +94,47 @@ describe("Aislamiento RLS (rol app)", () => {
     // devuelve NULL → la policy deniega todo.
     const rows = await appDb.select().from(patients);
     expect(rows.length).toBe(0);
+  });
+
+  it("food_logs: lo registrado en A no se ve desde B ni sin contexto; B no puede insertar sobre un paciente de A", async () => {
+    const aPatientId = "00000000-0000-0000-0000-0000000000a1";
+    const [row] = await ownerDb
+      .insert(foodLogs)
+      .values({
+        tenantId: SEED.orgA.id,
+        region: SEED.orgA.region,
+        patientId: aPatientId,
+        loggedDate: "2026-12-21",
+        meal: { name: "Almuerzo", items: [] },
+      })
+      .returning();
+    try {
+      const fromA = await withTenant(appDb, SEED.orgA.id, (tx) =>
+        tx.select().from(foodLogs).where(eq(foodLogs.id, row!.id)),
+      );
+      expect(fromA.length).toBe(1);
+
+      const fromB = await withTenant(appDb, SEED.orgB.id, (tx) =>
+        tx.select().from(foodLogs).where(eq(foodLogs.id, row!.id)),
+      );
+      expect(fromB.length).toBe(0);
+
+      const noContext = await appDb.select().from(foodLogs);
+      expect(noContext.length).toBe(0);
+
+      await expect(
+        withTenant(appDb, SEED.orgB.id, (tx) =>
+          tx.insert(foodLogs).values({
+            tenantId: SEED.orgA.id,
+            region: SEED.orgA.region,
+            patientId: aPatientId,
+            loggedDate: "2026-12-21",
+            meal: { name: "Cena", items: [] },
+          }),
+        ),
+      ).rejects.toThrow();
+    } finally {
+      await ownerDb.delete(foodLogs).where(eq(foodLogs.id, row!.id));
+    }
   });
 });
