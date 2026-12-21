@@ -153,12 +153,23 @@ sequenceDiagram
 - Con el provider `stub` el armado es determinístico (día tipo base escalado a las
   kcal objetivo, excluyendo por alergias/preferencias).
 
+## Foto de comida (deportista)
+
+El deportista sube la foto de lo que come desde el portal (`portal:agent`,
+`POST /portal/me/food-photo`, más `GET /portal/me/foods` para corregir con el catálogo).
+El gateway exige el módulo `agents`, el consentimiento vigente y el tope por tenant, y
+reenvía a `POST /food-photo` del servicio de agentes con el contexto firmado. Mismo
+patrón que el borrador de plan: el modelo propone slugs + gramos y la API calcula los
+macros; a diferencia del chat no hay conversación ni mensajes, sólo la fila en
+`agent_runs` (`kind = food_photo`), y la foto no se guarda. Flujo completo en
+[`food-log.md`](food-log.md).
+
 ## Autorización y UI
 
 - **Módulo `agents` instalado** (entitlement por org, ADR 0016) — condición previa a
   todo lo de abajo; sin él, 403 en el back y los docks no aparecen en la UI.
 - **`agent:use`** (admin + profesional) → NUTRI + supervisión de charlas del paciente.
-- **`portal:agent`** (paciente) → CHEF + PSICO sobre la propia ficha.
+- **`portal:agent`** (paciente) → CHEF + PSICO sobre la propia ficha, y la foto de comida.
 - UI profesional: **dock flotante** ("✨ Asistentes") en la ficha con **NUTRI**
   (borrador · revisá vos), **"Borrador con NUTRI"** en el editor del plan + sección **"Charlas con asistentes"** (supervisión, con flag
   de crisis). UI paciente: dock en el portal con **CHEF / PSICO**, pantalla de
