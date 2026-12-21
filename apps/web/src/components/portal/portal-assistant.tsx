@@ -244,7 +244,7 @@ export function PortalAssistant({
 }
 
 /** Pantalla de consentimiento informado previa al primer uso (opt-in registrado). */
-function ConsentGate({
+export function ConsentGate({
   busy,
   error,
   onAccept,

@@ -25,6 +25,7 @@ import { PortalAppointments } from "./portal-appointments";
 import { PortalFormsCard } from "./portal-forms";
 import { PortalReportsCard } from "./portal-reports";
 import { PortalAssistant } from "./portal-assistant";
+import { FoodPhoto } from "./food-photo";
 
 const fmtDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("es-AR");
 
@@ -80,6 +81,8 @@ export function PortalView() {
       <PortalFormsCard />
 
       <TodayMeals plan={me.plan} canSelfReport={me.canSelfReport} />
+
+      {me.modules.includes("agents") && <FoodPhoto />}
 
       <PortalAppointments />
 
