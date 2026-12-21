@@ -32,6 +32,7 @@ export * from "./patient-groups.js";
 export * from "./group-coaches.js";
 export * from "./energy-requirements.js";
 export * from "./dietary-recalls.js";
+export * from "./food-logs.js";
 export * from "./food-frequency.js";
 export * from "./sweat-tests.js";
 export * from "./notifications.js";
@@ -70,6 +71,7 @@ import { patientGroups, patientGroupMembers } from "./patient-groups.js";
 import { groupCoaches } from "./group-coaches.js";
 import { energyRequirements } from "./energy-requirements.js";
 import { dietaryRecalls } from "./dietary-recalls.js";
+import { foodLogs } from "./food-logs.js";
 import { foodFrequencySurveys } from "./food-frequency.js";
 import { sweatTests } from "./sweat-tests.js";
 import { notificationPreferences } from "./notifications.js";
@@ -120,6 +122,7 @@ export const schema = {
   groupCoaches,
   energyRequirements,
   dietaryRecalls,
+  foodLogs,
   foodFrequencySurveys,
   sweatTests,
   notificationPreferences,

@@ -244,7 +244,7 @@ export function PortalAssistant({
 }
 
 /** Pantalla de consentimiento informado previa al primer uso (opt-in registrado). */
-function ConsentGate({
+export function ConsentGate({
   busy,
   error,
   onAccept,
@@ -269,6 +269,10 @@ function ConsentGate({
             verlo</b> para acompañarte mejor.
           </li>
           <li>PSICO está disponible cuando tenés un profesional asignado.</li>
+          <li>
+            Las fotos de comida se analizan con IA para estimar lo que comiste y{" "}
+            <b>no se guardan</b>.
+          </li>
           <li>
             Si estás en peligro, llamá al <b>135</b> (Centro de Asistencia al Suicida) o
             al <b>911</b>.

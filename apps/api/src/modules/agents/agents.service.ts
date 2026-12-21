@@ -15,12 +15,16 @@ import {
   type AgentConsentDto,
   type AgentConversationDetailDto,
   type AgentConversationSummaryDto,
+  foodPhotoProposalSchema,
+  type FoodPhotoAnalysisDto,
+  type FoodPhotoRequestDto,
   type MealPlanBody,
   normalizeMealPlanBody,
   planDraftProposalSchema,
   type PlanDraftDto,
   type PlanDraftRequestDto,
   type PortalAgentChatDto,
+  resolveFoodPhoto,
   resolvePlanDraft,
 } from "@nutreitor/shared";
 import {
@@ -164,6 +168,44 @@ export class AgentsService {
       conversationId: dto.conversationId ?? null,
       message: dto.message,
     });
+  }
+
+  /**
+   * Foto de comida (KAN-110): el modelo propone slugs + gramos; acá se valida, se
+   * resuelve contra el catálogo y los macros salen de la base (nunca del modelo).
+   * La foto viaja en el request y se descarta: no se guarda en ningún lado.
+   */
+  async analyzeFoodPhoto(dto: FoodPhotoRequestDto): Promise<FoodPhotoAnalysisDto> {
+    await this.tenantDb.run(async (tx) => {
+      const patient = await this.resolveMyPatient(tx);
+      if (!(await this.hasConsent(tx, patient.id))) {
+        throw new ForbiddenException("Necesitás aceptar el uso de asistentes primero.");
+      }
+    });
+    await this.assertWithinBudget();
+    const res = await this.post<{
+      model: string;
+      status: "ok" | "error";
+      proposal: unknown;
+    }>("/food-photo", dto, (status) =>
+      status === 429
+        ? new HttpException(
+            "Llegaste al límite de análisis por ahora. Probá de nuevo en un rato.",
+            HttpStatus.TOO_MANY_REQUESTS,
+          )
+        : new ServiceUnavailableException("No pudimos analizar la foto. Probá de nuevo en un rato."),
+    );
+    if (res.status !== "ok") {
+      throw new ServiceUnavailableException("No pudimos analizar la foto. Probá de nuevo en un rato.");
+    }
+    const proposal = foodPhotoProposalSchema.safeParse(res.proposal);
+    if (!proposal.success) throw new BadGatewayException("No pudimos leer el análisis de la foto.");
+    const slugs = [
+      ...new Set(proposal.data.items.flatMap((i) => (i.slug ? [i.slug] : []))),
+    ];
+    const catalog = await this.foods.catalogBySlugs(slugs);
+    const { items, unresolved } = resolveFoodPhoto(proposal.data, catalog);
+    return { foodFound: proposal.data.foodFound, items, unresolved, model: res.model };
   }
 
   // ── Consentimiento del paciente ─────────────────────────────────────────────
@@ -333,7 +375,12 @@ export class AgentsService {
   }
 
   /** Firma el contexto de tenant y hace el POST al servicio Python. */
-  private async post<T>(path: string, payload: unknown): Promise<T> {
+  private async post<T>(
+    path: string,
+    payload: unknown,
+    /** Opcional: mapea un no-2xx del servicio a un error propio (mensaje apto para la persona). */
+    mapHttpError?: (status: number) => HttpException,
+  ): Promise<T> {
     const ctx = getTenantContext();
     const { user } = getAuth();
     // Se firma SIEMPRE con el primary (primer secreto de la lista de rotación).
@@ -358,6 +405,7 @@ export class AgentsService {
       throw new ServiceUnavailableException("El servicio de agentes no está disponible.");
     }
     if (!res.ok) {
+      if (mapHttpError) throw mapHttpError(res.status);
       throw new ServiceUnavailableException(
         `El servicio de agentes respondió ${res.status}.`,
       );

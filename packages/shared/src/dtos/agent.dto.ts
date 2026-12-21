@@ -6,7 +6,7 @@ import { z } from "zod";
  * llega en su fase; el schema ya contempla los tres `kind`.
  */
 
-export const agentKinds = ["nutri", "chef", "psico"] as const;
+export const agentKinds = ["nutri", "chef", "psico", "food_photo"] as const;
 export type AgentKind = (typeof agentKinds)[number];
 
 /**
@@ -39,7 +39,7 @@ export const portalAgentChatSchema = z.object({
 export type PortalAgentChatDto = z.infer<typeof portalAgentChatSchema>;
 
 /** Versión vigente del texto de consentimiento de asistentes del portal. */
-export const AGENT_CONSENT_VERSION = "2026-06-05";
+export const AGENT_CONSENT_VERSION = "2026-12-21";
 
 /** Estado del consentimiento del paciente para los asistentes del portal. */
 export interface AgentConsentDto {

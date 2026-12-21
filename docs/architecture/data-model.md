@@ -37,6 +37,7 @@ superuser, no es owner de las tablas) y resuelve el tenant del request en el GUC
 | `food_frequency_surveys` | Tenant-scoped (RLS) | `tenant_id` | Frecuencia de consumo (ADR 0034): `answers` jsonb (item → frecuencia + porciones); porciones por día y comparación con las GAPA al leer. Editable y borrable, auditado. `source` = `professional` o `self_reported` (la mandó el deportista desde el portal y la aceptó el profesional, ADR 0045). |
 | `intake_requests` | Tenant-scoped (RLS) | `tenant_id` | Formularios previos a la consulta (ADR 0045): el profesional pide una anamnesis o una frecuencia de consumo y el deportista la contesta en el portal. `status` `requested → submitted → reviewed` (o `cancelled`); `answers` jsonb crudo, `applied` jsonb con lo que pasó a la ficha. `trigger` (`manual`, `assignment`, `booking`) y `delivery` (`portal`, `invitation`) marcan la anamnesis automática de KAN-90. Un pedido abierto por (paciente, tipo). `SELECT/INSERT/UPDATE`, sin `DELETE`. |
 | `dietary_recalls` | Tenant-scoped (RLS) | `tenant_id` | Recordatorio de 24 h (ADR 0033): `meals` jsonb con la forma de las comidas del plan (items vinculados a la base); `typical` y `day_label` para promediar y comparar contra el requerimiento. Totales derivados al leer. Editable y borrable, auditado. |
+| `food_logs` | Tenant-scoped (RLS) | `tenant_id` | Registro de comida desde la foto (KAN-110): `meal` jsonb con la forma de `planMealSchema` (items vinculados a la base de alimentos o en texto libre) y `logged_date`. **La foto no se guarda nunca**; sólo el resultado que el deportista confirmó. Los macros se calculan con la base, no con el modelo. Sin UPDATE (GRANT `SELECT`+`INSERT`+`DELETE`): se corrige borrando y volviendo a registrar. |
 | `energy_requirements` | Tenant-scoped (RLS) | `tenant_id` | Requerimiento energético (ADR 0032): **entradas** (`inputs` jsonb: fórmula, factor, ajuste, peso/talla/MLG usados, tipos de día con sesiones y g/kg, semana tipo); los resultados se calculan al leer. Append-only (sólo `SELECT`+`INSERT`). |
 | `plan_alert_reviews` | Tenant-scoped (RLS) | `tenant_id` | Alertas clínico-nutricionales con las que se guardó cada versión del plan (KAN-97, ADR 0051). La API las **recalcula** al guardar (motor de `packages/shared`) y guarda una fila por alerta con la decisión: `kept` (con `reason`, obligatorio si `level = 'important'`, forzado por CHECK) o `unreviewed`. Una por (`meal_plan_id`, `rule`, `day`). Guarda el `energy_requirement_id` usado. Append-only (sólo `SELECT`+`INSERT`). Nunca llega al portal. |
 | `patient_groups` | Tenant-scoped (RLS) | `tenant_id` | Grupo de deportistas: plantel, división o turno (ADR 0031). Nombre único por tenant (`lower(btrim(name))`). Lo arma el admin (`group:manage`). |
@@ -142,6 +143,7 @@ erDiagram
   organizations ||--o{ patient_groups         : "has"
   patients      ||--o{ energy_requirements    : "prescribed"
   patients      ||--o{ dietary_recalls        : "recalled"
+  patients      ||--o{ food_logs              : "photographed"
   patients      ||--o{ food_frequency_surveys : "answers"
   patients      ||--o{ intake_requests        : "asked"
   memberships   ||--o{ intake_requests        : "requests / reviews"
@@ -310,6 +312,16 @@ erDiagram
     boolean typical
     text day_label
     jsonb meals "forma del plan"
+  }
+
+  food_logs {
+    uuid id PK
+    uuid tenant_id FK
+    region region
+    uuid patient_id FK
+    date logged_date
+    jsonb meal "forma del plan; sin foto"
+    timestamptz created_at
   }
 
   energy_requirements {
@@ -611,7 +623,7 @@ erDiagram
     uuid id PK
     uuid tenant_id FK
     region region
-    agent_kind agent "nutri|chef|psico"
+    agent_kind agent "nutri|chef|psico|food_photo"
     uuid patient_id FK "nullable; SET NULL"
     uuid created_by_membership_id
     timestamptz created_at

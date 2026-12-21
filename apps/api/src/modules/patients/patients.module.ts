@@ -11,6 +11,8 @@ import { HydrationService } from "./hydration.service.js";
 import { FoodFrequencyService } from "./food-frequency.service.js";
 import { RecallsController } from "./recalls.controller.js";
 import { RecallsService } from "./recalls.service.js";
+import { FoodLogsController } from "./food-logs.controller.js";
+import { FoodLogsService } from "./food-logs.service.js";
 import { EnergyService } from "./energy.service.js";
 import { GroupsController } from "./groups.controller.js";
 import { GroupBoardService } from "./group-board.service.js";
@@ -57,6 +59,7 @@ import { PatientImportService } from "./patient-import.service.js";
     GroupsController,
     EnergyController,
     RecallsController,
+    FoodLogsController,
     FoodFrequencyController,
     HydrationController,
     GroupHydrationController,
@@ -80,10 +83,11 @@ import { PatientImportService } from "./patient-import.service.js";
     GroupsService,
     EnergyService,
     RecallsService,
+    FoodLogsService,
     FoodFrequencyService,
     HydrationService,
     GroupBoardService,
   ],
-  exports: [AdherenceService, ConversationsService, ReportsService, CareAssignmentsService, AnthropometryService, HydrationService, GroupBoardService, StaffSharingService],
+  exports: [FoodLogsService, AdherenceService, ConversationsService, ReportsService, CareAssignmentsService, AnthropometryService, HydrationService, GroupBoardService, StaffSharingService],
 })
 export class PatientsModule {}

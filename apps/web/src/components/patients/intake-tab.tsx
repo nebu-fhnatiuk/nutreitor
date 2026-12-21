@@ -6,6 +6,7 @@ import type { FfqSex } from "@nutreitor/shared";
 import { cn } from "@/components/ui";
 
 import { FoodFrequencyPanel } from "./food-frequency-panel";
+import { FoodLogPanel } from "./food-log-panel";
 import { IntakePanel } from "./intake-panel";
 
 type View = "recall" | "frequency";
@@ -35,7 +36,10 @@ export function IntakeTab({ patientId, sex, canWrite }: { patientId: string; sex
         ))}
       </div>
       {view === "recall" ? (
-        <IntakePanel patientId={patientId} canWrite={canWrite} />
+        <div className="space-y-8">
+          <IntakePanel patientId={patientId} canWrite={canWrite} />
+          <FoodLogPanel patientId={patientId} />
+        </div>
       ) : (
         <FoodFrequencyPanel patientId={patientId} sex={sex} canWrite={canWrite} />
       )}

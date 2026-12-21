@@ -16,6 +16,7 @@ export const accessResources = [
   "plan",
   "recalls",
   "food_frequency",
+  "food_logs",
   "sweat_tests",
   "energy",
   "adherence",

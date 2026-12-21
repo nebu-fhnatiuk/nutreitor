@@ -2,10 +2,10 @@ import { agentConsents, createDb, type Database } from "@nutreitor/db";
 import { runMigrations } from "@nutreitor/db/migrate";
 import { runSeed, SEED } from "@nutreitor/db/seed";
 import type { MembershipRole } from "@nutreitor/shared";
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { BadGatewayException, ForbiddenException, HttpException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { ApiEnv } from "../src/core/config/app-config.module.js";
 import { AuditService } from "../src/core/audit/audit.service.js";
@@ -111,5 +111,76 @@ describe("Agentes — autorización del gateway", () => {
     await expect(
       asPatient(() => svc.chatAsPatient({ agent: "chef", message: "hola" })),
     ).rejects.not.toBeInstanceOf(ForbiddenException);
+  });
+
+  describe("foto de comida", () => {
+    const PHOTO = { imageBase64: "AAAA", mediaType: "image/jpeg" as const };
+    const PATIENT_ROW = D1_ASSIGNED;
+
+    it("sin consentimiento vigente → Forbidden", async () => {
+      await ownerDb.delete(agentConsents).where(eq(agentConsents.patientId, PATIENT_ROW));
+      await expect(asPatient(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it("con un consentimiento de la versión vieja (texto anterior) → Forbidden", async () => {
+      await ownerDb.delete(agentConsents).where(eq(agentConsents.patientId, PATIENT_ROW));
+      await ownerDb.insert(agentConsents).values({
+        tenantId: SEED.orgDemo.id,
+        region: SEED.orgDemo.region,
+        patientId: PATIENT_ROW,
+        version: "2026-06-05",
+      });
+      await expect(asPatient(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it("un usuario sin ficha de paciente → NotFound", async () => {
+      await expect(asPro(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    describe("errores del servicio de agentes", () => {
+      const upstream = (status: number, body: unknown = {}) =>
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+      const consent = async () => {
+        await ownerDb.delete(agentConsents).where(eq(agentConsents.patientId, PATIENT_ROW));
+        await asPatient(() => svc.acceptConsent());
+      };
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("proveedor con error (status \"error\") → 503 amable", async () => {
+        await consent();
+        upstream(200, { model: "m", status: "error", proposal: null });
+        const e = await asPatient(() => svc.analyzeFoodPhoto(PHOTO)).catch((x: unknown) => x);
+        expect(e).toBeInstanceOf(ServiceUnavailableException);
+        expect((e as HttpException).message).toBe("No pudimos analizar la foto. Probá de nuevo en un rato.");
+      });
+
+      it("propuesta inválida → 502", async () => {
+        await consent();
+        upstream(200, { model: "m", status: "ok", proposal: { foodFound: "si" } });
+        await expect(asPatient(() => svc.analyzeFoodPhoto(PHOTO))).rejects.toBeInstanceOf(BadGatewayException);
+      });
+
+      it("upstream 429 → 429 con mensaje amable", async () => {
+        await consent();
+        upstream(429);
+        const e = await asPatient(() => svc.analyzeFoodPhoto(PHOTO)).catch((x: unknown) => x);
+        expect((e as HttpException).getStatus()).toBe(429);
+        expect((e as HttpException).message).toBe("Llegaste al límite de análisis por ahora. Probá de nuevo en un rato.");
+      });
+
+      it("cualquier otro fallo HTTP del upstream → 503 amable, sin el texto técnico", async () => {
+        await consent();
+        upstream(500);
+        const e = await asPatient(() => svc.analyzeFoodPhoto(PHOTO)).catch((x: unknown) => x);
+        expect(e).toBeInstanceOf(ServiceUnavailableException);
+        expect((e as HttpException).message).toBe("No pudimos analizar la foto. Probá de nuevo en un rato.");
+      });
+    });
   });
 });
