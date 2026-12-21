@@ -18,7 +18,7 @@ import {
 } from "@nutreitor/shared";
 
 import { Alert, Button, Card, Input, SectionHeading, Select, Spinner, useFeedback } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { resizeImage } from "@/lib/image-resize";
 import { ConsentGate } from "./portal-assistant";
 
@@ -134,7 +134,12 @@ export function FoodPhoto() {
       setDate(isoDay(new Date()));
       setPhase("review");
     } catch (e) {
-      setError(errorMessage(e));
+      // 502/503 traen un mensaje pensado para la persona; errorMessage() lo taparía.
+      setError(
+        e instanceof ApiError && (e.status === 502 || e.status === 503) && e.message
+          ? e.message
+          : errorMessage(e),
+      );
       setPhase("idle");
     } finally {
       if (fileRef.current) fileRef.current.value = ""; // suelta la referencia a la foto
