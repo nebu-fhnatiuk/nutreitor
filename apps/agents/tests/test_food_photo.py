@@ -19,7 +19,8 @@ def test_parse_proposal_roto_devuelve_none():
 
 
 def test_stub_propone_slugs_del_catalogo():
-    proposal, result = analyze("aGk=", "image/jpeg", CATALOG)
+    with patch.object(food_photo, "INFERENCE_PROVIDER", "stub"):
+        proposal, result = analyze("aGk=", "image/jpeg", CATALOG)
     assert proposal["foodFound"] is True
     assert [i["slug"] for i in proposal["items"]] == ["pan-blanco", "huevo-duro"]
     assert result.status == "ok"
