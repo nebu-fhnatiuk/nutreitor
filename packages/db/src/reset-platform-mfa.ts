@@ -16,7 +16,8 @@ export async function resetPlatformMfa(ownerUrl: string, email: string): Promise
   try {
     const { rowCount } = await client.query(
       `UPDATE users
-          SET totp_secret_enc = NULL, totp_enabled_at = NULL, totp_last_step = NULL
+          SET totp_secret_enc = NULL, totp_enabled_at = NULL, totp_last_step = NULL,
+              totp_failed_count = 0, totp_locked_until = NULL
         WHERE email = $1 AND is_platform_admin`,
       [email.trim().toLowerCase()],
     );

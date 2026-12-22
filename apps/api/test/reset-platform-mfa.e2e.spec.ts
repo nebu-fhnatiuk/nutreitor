@@ -23,7 +23,13 @@ async function find(email: string) {
 
 beforeAll(async () => {
   ({ db, pool } = createDb(OWNER_URL));
-  const mfa = { totpSecretEnc: "v1:a:b:c", totpEnabledAt: new Date(), totpLastStep: 123 };
+  const mfa = {
+    totpSecretEnc: "v1:a:b:c",
+    totpEnabledAt: new Date(),
+    totpLastStep: 123,
+    totpFailedCount: 3,
+    totpLockedUntil: new Date(Date.now() + 60_000),
+  };
   await db.insert(users).values([
     { email: OPERATOR_EMAIL, fullName: "Operadora", hashedPassword: "x", isPlatformAdmin: true, ...mfa },
     { email: TENANT_EMAIL, fullName: "Admin de club", hashedPassword: "x", ...mfa },
@@ -42,6 +48,8 @@ describe("resetPlatformMfa", () => {
     expect(u.totpSecretEnc).toBeNull();
     expect(u.totpEnabledAt).toBeNull();
     expect(u.totpLastStep).toBeNull();
+    expect(u.totpFailedCount).toBe(0);
+    expect(u.totpLockedUntil).toBeNull();
   });
 
   it("no toca a quien no es operador", async () => {

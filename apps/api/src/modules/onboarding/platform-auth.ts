@@ -44,6 +44,9 @@ export const PLATFORM_MFA_COOKIE = "platform_mfa";
 const AUDIENCE = "nutreitor-platform";
 const MFA_AUDIENCE = "nutreitor-platform-mfa";
 const MFA_TTL_S = 300;
+/** Códigos fallidos seguidos antes del bloqueo, y cuánto dura (en la base, no en Redis). */
+const MFA_MAX_FAILURES = 5;
+const MFA_LOCK_MIN = 5;
 
 interface PlatformPayload {
   sub: string;
@@ -116,7 +119,7 @@ export class PlatformAuthService {
   async verifyCode(pendingToken: string, code: string, nowMs = Date.now()): Promise<{ token: string; me: PlatformMe }> {
     const u = await this.pendingUser(pendingToken);
     const verdict = await this.rateLimit.check(PLATFORM_MFA_BY_USER, u.id);
-    if (!verdict.ok) {
+    if (!verdict.ok || (u.totpLockedUntil && u.totpLockedUntil.getTime() > Date.now())) {
       throw new HttpException("Demasiados intentos. Esperá unos minutos.", HttpStatus.TOO_MANY_REQUESTS);
     }
     if (!u.totpSecretEnc) throw new UnauthorizedException(BAD_CODE);
@@ -128,10 +131,15 @@ export class PlatformAuthService {
       throw new UnauthorizedException(BAD_CODE);
     }
     const step = matchStep(secret, code, nowMs);
-    if (step === null) throw new UnauthorizedException(BAD_CODE);
+    if (step === null) return this.failCode(u.id);
     const [won] = await this.admin.db
       .update(users)
-      .set({ totpLastStep: step, totpEnabledAt: sql`coalesce(${users.totpEnabledAt}, now())` })
+      .set({
+        totpLastStep: step,
+        totpEnabledAt: sql`coalesce(${users.totpEnabledAt}, now())`,
+        totpFailedCount: 0,
+        totpLockedUntil: null,
+      })
       .where(
         and(
           eq(users.id, u.id),
@@ -140,7 +148,7 @@ export class PlatformAuthService {
         ),
       )
       .returning({ id: users.id });
-    if (!won) throw new UnauthorizedException(BAD_CODE);
+    if (!won) return this.failCode(u.id);
     const token = await this.jwt.signAsync(
       { sub: u.id, mfa: true },
       {
@@ -150,6 +158,21 @@ export class PlatformAuthService {
       },
     );
     return { token, me: { id: u.id, email: u.email, fullName: u.fullName } };
+  }
+
+  /**
+   * Suma un fallido de forma atómica; al quinto bloquea y reinicia la cuenta. Vive en
+   * la base para que un Redis caído (límite fail-open) no deje probar sin tope.
+   */
+  private async failCode(userId: string): Promise<never> {
+    await this.admin.db
+      .update(users)
+      .set({
+        totpFailedCount: sql`case when ${users.totpFailedCount} + 1 >= ${MFA_MAX_FAILURES} then 0 else ${users.totpFailedCount} + 1 end`,
+        totpLockedUntil: sql`case when ${users.totpFailedCount} + 1 >= ${MFA_MAX_FAILURES} then now() + make_interval(mins => ${MFA_LOCK_MIN}) else ${users.totpLockedUntil} end`,
+      })
+      .where(eq(users.id, userId));
+    throw new UnauthorizedException(BAD_CODE);
   }
 
   /** Verifica la sesión: firma, segundo factor y que el usuario siga siendo operador. */
@@ -201,6 +224,7 @@ export class PlatformAuthService {
         passwordChangedAt: users.passwordChangedAt,
         totpSecretEnc: users.totpSecretEnc,
         totpEnabledAt: users.totpEnabledAt,
+        totpLockedUntil: users.totpLockedUntil,
       })
       .from(users)
       .where(and(eq(users.id, payload.sub), eq(users.isPlatformAdmin, true)))

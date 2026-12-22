@@ -44,6 +44,9 @@ function memoryLimiter(): RateLimitService {
   return { check: (rule, subject) => checkRateLimit(store, rule, subject) } as RateLimitService;
 }
 
+/** Redis caído: el limitador deja pasar todo (fail-open, ADR 0017). */
+const openLimiter = { check: async () => ({ ok: true, retryAfterSec: 0 }) } as unknown as RateLimitService;
+
 let owner: Database;
 let ownerPool: pg.Pool;
 let control: ReturnType<typeof createDb>;
@@ -88,7 +91,7 @@ beforeEach(async () => {
   auth = new PlatformAuthService(new AdminDbService(control.db), jwt, env, memoryLimiter());
   await owner
     .update(users)
-    .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null, passwordChangedAt: null })
+    .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null, totpFailedCount: 0, totpLockedUntil: null, passwordChangedAt: null })
     .where(eq(users.id, OPERATOR));
 });
 
@@ -198,5 +201,36 @@ describe("consola de plataforma con segundo factor", () => {
       await expect(auth.verifyCode(pendingToken, bad, t)).rejects.toThrow(/Código/);
     }
     await expect(auth.verifyCode(pendingToken, await codeAt(t), t)).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("con Redis caído, 5 códigos fallidos bloquean al operador 5 minutos (en la base)", async () => {
+    const t0 = await enrolled();
+    auth = new PlatformAuthService(new AdminDbService(control.db), jwt, env, openLimiter);
+    const { pendingToken } = await auth.login(EMAIL, PASSWORD);
+    const t1 = t0 + 30_000;
+    const bad = (await codeAt(t1)) === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) {
+      await expect(auth.verifyCode(pendingToken, bad, t1)).rejects.toThrow(/Código/);
+    }
+    await expect(auth.verifyCode(pendingToken, await codeAt(t1), t1)).rejects.toMatchObject({ status: 429 });
+    const u = await row();
+    expect(u.totpLockedUntil!.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
+    // Un pase nuevo no saltea el bloqueo.
+    const again = await auth.login(EMAIL, PASSWORD);
+    await expect(auth.verifyCode(again.pendingToken, await codeAt(t1), t1)).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("un código correcto reinicia la cuenta de fallidos", async () => {
+    const t0 = await enrolled();
+    auth = new PlatformAuthService(new AdminDbService(control.db), jwt, env, openLimiter);
+    const { pendingToken } = await auth.login(EMAIL, PASSWORD);
+    const t1 = t0 + 30_000;
+    const t2 = t0 + 60_000;
+    const badAt = async (t: number) => ((await codeAt(t)) === "000000" ? "111111" : "000000");
+    for (let i = 0; i < 4; i++) await expect(auth.verifyCode(pendingToken, await badAt(t1), t1)).rejects.toThrow(/Código/);
+    await auth.verifyCode(pendingToken, await codeAt(t1), t1);
+    const again = await auth.login(EMAIL, PASSWORD);
+    for (let i = 0; i < 4; i++) await expect(auth.verifyCode(again.pendingToken, await badAt(t2), t2)).rejects.toThrow(/Código/);
+    await expect(auth.verifyCode(again.pendingToken, await codeAt(t2), t2)).resolves.toHaveProperty("token");
   });
 });

@@ -39,8 +39,12 @@ después de emitirse (igual que la sesión, ADR 0029).
 - **Anti-replay:** se guarda el último paso usado (`totp_last_step`). Un código vale
   si su paso es mayor; el `UPDATE` condicional hace que, con dos pedidos simultáneos,
   entre uno solo.
-- **Intentos:** 5 cada 5 minutos por operador, en Redis (ADR 0017), además del límite
-  de login por IP.
+- **Intentos:** dos capas.
+  - **En la base:** 5 códigos fallidos seguidos bloquean al operador 5 minutos
+    (`totp_failed_count`, `totp_locked_until`). Un código correcto reinicia la cuenta.
+    No depende de Redis, y un pase nuevo no saltea el bloqueo.
+  - **En Redis** (ADR 0017): 5 intentos cada 5 minutos por operador, más el límite de
+    login por IP.
 
 ### Alta y reseteo
 
@@ -73,9 +77,12 @@ después de emitirse (igual que la sesión, ADR 0029).
 - **Robo de contraseña antes del alta:** quien robe la contraseña de un operador que
   todavía no hizo el alta puede hacerla él. Se acepta porque el alta ocurre apenas se
   crea el operador, que elige su contraseña desde el mail.
-- **Redis caído:** el límite de intentos es fail-open, como el del login (ADR 0017).
-  Con 3 códigos válidos sobre un millón por intento, lo que acota los intentos es el
-  pase de 5 minutos y el límite por IP del borde.
+- **Redis caído:** los límites de Redis son fail-open (ADR 0017), pero el bloqueo de la
+  base sigue: como mucho 5 intentos cada 5 minutos. Con 3 códigos válidos sobre un
+  millón, adivinar lleva años.
+- **Bloqueo por terceros:** quien tenga la contraseña puede quemar los 5 intentos y
+  dejar al operador afuera 5 minutos. Se acepta: ya tiene la contraseña, y el reset
+  por CLI limpia el bloqueo.
 - **Fuera de alcance:** el MFA opcional para los admins de las organizaciones queda
   para otro ticket.
 

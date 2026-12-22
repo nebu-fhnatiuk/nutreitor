@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
 
 import { timestamps } from "./_shared.js";
 
@@ -29,6 +29,9 @@ export const users = pgTable("users", {
   totpSecretEnc: text("totp_secret_enc"),
   totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
   totpLastStep: bigint("totp_last_step", { mode: "number" }),
+  /** Códigos fallidos seguidos y bloqueo, en la base: no depende de Redis (0060). */
+  totpFailedCount: integer("totp_failed_count").notNull().default(0),
+  totpLockedUntil: timestamp("totp_locked_until", { withTimezone: true }),
   ...timestamps,
 });
 

@@ -18,7 +18,7 @@ Código: `apps/api/src/modules/onboarding/` (API) y
 | Confirmar | `POST /signup/confirm` | — | 10/min por IP |
 | Login de consola (contraseña → pase) | `POST /platform/auth/login` | — | como el login |
 | Alta del segundo factor (QR) | `POST /platform/auth/mfa/enroll` | pase | por IP |
-| Código del segundo factor → sesión | `POST /platform/auth/mfa/verify` | pase | por IP y 5 / 5 min por operador |
+| Código del segundo factor → sesión | `POST /platform/auth/mfa/verify` | pase | por IP; 5 fallidos bloquean 5 min (en la base) |
 | Sesión / salir | `GET /platform/auth/me`, `POST /platform/auth/logout` | consola | — |
 | Orgs | `GET /platform/orgs?status=` | consola | — |
 | Decidir sobre una org | `POST /platform/orgs/{id}/decision` | consola | — |

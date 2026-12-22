@@ -18,7 +18,7 @@ superuser, no es owner de las tablas) y resuelve el tenant del request en el GUC
 
 | Tabla | Clase | Discriminador de tenant | Notas |
 |---|---|---|---|
-| `users` | **Global (control plane)** | — (sin `tenant_id`, sin RLS) | Identidad de plataforma. Email único global, sin PHI. El acceso se gatea por `memberships`. `is_platform_admin` marca a los operadores de la consola (ADR 0025; se otorga a mano). Segundo factor de la consola (ADR 0059): `totp_secret_enc` (clave TOTP cifrada con `MFA_ENCRYPTION_KEY`, que la base no tiene), `totp_enabled_at` (NULL = alta sin confirmar) y `totp_last_step` (anti-replay). |
+| `users` | **Global (control plane)** | — (sin `tenant_id`, sin RLS) | Identidad de plataforma. Email único global, sin PHI. El acceso se gatea por `memberships`. `is_platform_admin` marca a los operadores de la consola (ADR 0025; se otorga a mano). Segundo factor de la consola (ADR 0059): `totp_secret_enc` (clave TOTP cifrada con `MFA_ENCRYPTION_KEY`, que la base no tiene), `totp_enabled_at` (NULL = alta sin confirmar), `totp_last_step` (anti-replay), y `totp_failed_count` + `totp_locked_until` (5 fallidos bloquean 5 min, sin depender de Redis). |
 | `password_resets` | **Global (control plane)** | — (sin `tenant_id`, sin RLS) | Pedidos de recuperación de contraseña (ADR 0029): sha256 del token, vence en 60 min, un solo uso. **Sin grants al rol app**. `users.password_changed_at` invalida la sesión de consola emitida antes del cambio. |
 | `org_signups` | **Global (control plane)** | — (sin `tenant_id`, sin RLS) | Solicitudes de alta pendientes de verificar el email (token hasheado, vencen en 48 h, un solo uso). **Sin grants al rol app**: la opera sólo la conexión owner. |
 | `sales_leads` | **Global (control plane)** | — (sin `tenant_id`, sin RLS) | Consultas comerciales de "Hablemos para tu club" (landing, KAN-80, ADR 0041): contacto y datos de la organización, estado `new`/`contacted`/`closed` y quién la marcó. Nunca datos de salud. **Sin grants al rol app**: la opera la conexión owner y la leen sólo operadores de plataforma. |
@@ -253,6 +253,8 @@ erDiagram
     text totp_secret_enc "cifrada, ADR 0059"
     timestamptz totp_enabled_at
     bigint totp_last_step
+    integer totp_failed_count
+    timestamptz totp_locked_until
     timestamptz created_at
   }
 
