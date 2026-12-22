@@ -2,6 +2,7 @@ import { JwtService } from "@nestjs/jwt";
 import { createDb, passwordResets, refreshTokens, users, withTenant, type Database } from "@nutreitor/db";
 import { runMigrations } from "@nutreitor/db/migrate";
 import { runSeed, SEED } from "@nutreitor/db/seed";
+import { verifyPassword } from "@nutreitor/db/password";
 import bcrypt from "bcryptjs";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type pg from "pg";
@@ -131,8 +132,9 @@ describe("restablecer", () => {
     expect(await svc.lookup(token)).toEqual({ email: EMAIL });
 
     expect(await svc.reset(token, "nueva-clave-segura")).toEqual({ email: EMAIL });
-    expect(bcrypt.compareSync("nueva-clave-segura", await hashOf())).toBe(true);
-    expect(bcrypt.compareSync("vieja-clave-1", await hashOf())).toBe(false);
+    expect(await hashOf()).toMatch(/^\$argon2id\$/);
+    expect(await verifyPassword(await hashOf(), "nueva-clave-segura")).toBe(true);
+    expect(await verifyPassword(await hashOf(), "vieja-clave-1")).toBe(false);
 
     const open = await owner
       .select()

@@ -9,11 +9,12 @@ import {
 import { JwtService, type JwtSignOptions } from "@nestjs/jwt";
 import { users } from "@nutreitor/db";
 import type { PlatformMe } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { timingEqualizerHash, verifyPassword } from "@nutreitor/db/password";
 import { and, eq } from "drizzle-orm";
 import type { CookieOptions, Request, Response } from "express";
 
 import { APP_ENV, type ApiEnv } from "../../core/config/app-config.module.js";
+import { upgradePasswordHash } from "../../core/auth/auth.service.js";
 import { AdminDbService } from "../../core/database/admin-db.service.js";
 
 /**
@@ -27,7 +28,6 @@ import { AdminDbService } from "../../core/database/admin-db.service.js";
  */
 export const PLATFORM_COOKIE = "platform_token";
 const AUDIENCE = "nutreitor-platform";
-const DUMMY_HASH = bcrypt.hashSync("nutreitor::platform::timing", 10);
 
 interface PlatformPayload {
   sub: string;
@@ -47,15 +47,16 @@ export class PlatformAuthService {
     @Inject(APP_ENV) private readonly env: ApiEnv,
   ) {}
 
-  /** Login: mismo 401 genérico y mismo costo de bcrypt en todos los caminos de fallo. */
+  /** Login: mismo 401 genérico y mismo costo de verificación en todos los caminos de fallo. */
   async login(email: string, password: string): Promise<{ token: string; me: PlatformMe }> {
     const [u] = await this.admin.db
       .select()
       .from(users)
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
-    const ok = await bcrypt.compare(password, u?.hashedPassword ?? DUMMY_HASH);
+    const ok = await verifyPassword(u?.hashedPassword ?? (await timingEqualizerHash), password);
     if (!u || !ok || !u.isPlatformAdmin) throw new UnauthorizedException("Credenciales inválidas.");
+    await upgradePasswordHash(this.admin.db, u.id, u.hashedPassword, password);
     const token = await this.jwt.signAsync(
       { sub: u.id },
       {

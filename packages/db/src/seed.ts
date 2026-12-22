@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import { hashPassword } from "./password.js";
 import { and, eq } from "drizzle-orm";
 
 import { createDb } from "./client.js";
@@ -149,7 +149,7 @@ export async function runSeed(connectionString: string): Promise<void> {
       )
       .onConflictDoNothing();
 
-    const hashedPassword = bcrypt.hashSync(DEMO_PASSWORD, 10);
+    const hashedPassword = await hashPassword(DEMO_PASSWORD);
     await db
       .insert(users)
       .values(

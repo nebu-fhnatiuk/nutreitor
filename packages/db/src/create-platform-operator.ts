@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import bcrypt from "bcryptjs";
+import { hashPassword } from "./password.js";
 import pg from "pg";
 
 /**
@@ -26,7 +26,7 @@ export async function createPlatformOperator(
   if (!EMAIL.test(email)) throw new Error("El email del operador no es válido.");
   if (!fullName) throw new Error("Falta el nombre del operador.");
 
-  const hashedPassword = await bcrypt.hash(randomBytes(32).toString("base64url"), 10);
+  const hashedPassword = await hashPassword(randomBytes(32).toString("base64url"));
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
   try {

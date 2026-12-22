@@ -38,10 +38,13 @@ sequenceDiagram
   S->>S: normaliza email a lowercase
   par En paralelo (anti-timing)
     S->>DB: org por slug + usuario por email
-    S->>S: bcrypt.compare (DUMMY_HASH si no hay usuario)
+    S->>S: verifyPassword (hash fijo si no hay usuario)
   end
   S->>DB: membership activo (revoked_at IS NULL) con role
   Note over S: si falta org, user, membership o password no matchea<br/>devuelve el mismo 401 genérico
+  opt hash bcrypt o argon2 con parámetros viejos
+    S->>DB: UPDATE users.hashed_password (argon2id)
+  end
   S->>S: issue() firma JWT y emite refresh
   S->>DB: INSERT refresh_tokens (token_hash sha256, expires_at)
   S-->>C: IssuedSession (accessToken, refreshToken, LoginResponse)
@@ -49,9 +52,15 @@ sequenceDiagram
   Note over B: redirect por rol: /admin, /pro o /app
 ```
 
-**Anti-timing (anti-enumeración)**: el membership y el `bcrypt.compare` corren
-**siempre**, aun si el usuario no existe (se usa `NIL_UUID` y un `DUMMY_HASH`
-precomputado). Todos los caminos de falla devuelven un único error genérico
+**Contraseñas** ([ADR 0058](../decisions/0058-contrasenas-argon2id.md)): argon2id
+(19 MiB, 2 pasadas, 1 hilo) en `packages/db/src/password.ts`. Las cuentas con bcrypt
+siguen entrando y, con el primer login correcto, su hash se reemplaza por argon2id
+(en el login del consultorio y en el de la consola de plataforma). No toca
+`password_changed_at`, así que no cierra sesiones.
+
+**Anti-timing (anti-enumeración)**: el membership y la verificación de la contraseña
+corren **siempre**, aun si el usuario no existe (se usa `NIL_UUID` y un hash argon2id
+fijo, `timingEqualizerHash`). Todos los caminos de falla devuelven un único error genérico
 `Credenciales inválidas`. Cubierto por `apps/api/test/auth-timing.spec.ts`.
 
 **Claims del JWT** (`AccessPayload`): `{ sub: userId, org: orgId, role }`. El access

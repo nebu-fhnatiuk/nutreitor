@@ -66,7 +66,7 @@ import {
   type PlanMeal,
   type Weekday,
 } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@nutreitor/db/password";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { AppModule } from "../app.module.js";
@@ -562,7 +562,7 @@ async function main() {
       .returning({ id: locations.id, name: locations.name });
     const locationId = new Map(locRows.map((l) => [l.name, l.id]));
 
-    const hashedPassword = bcrypt.hashSync(password, 10);
+    const hashedPassword = await hashPassword(password);
     const email = (local: string) => `${local}@${CLUB.emailDomain}`;
 
     const staff = new Map<StaffSeed["key"], { userId: string; membershipId: string; seed: StaffSeed }>();

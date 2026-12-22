@@ -20,7 +20,7 @@ import {
   type OrgSignupPreview,
   type SlugAvailability,
 } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@nutreitor/db/password";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
 import { AuditService } from "../../core/audit/audit.service.js";
@@ -154,7 +154,7 @@ export class SignupService {
             .values({
               email: s.email,
               fullName: s.fullName,
-              hashedPassword: bcrypt.hashSync(dto.password, 10),
+              hashedPassword: await hashPassword(dto.password),
             })
             .returning({ id: users.id, fullName: users.fullName });
         }

@@ -633,7 +633,7 @@ docker compose exec api pnpm --filter @nutreitor/worker test   # worker (12 test
 - [ ] **Textos legales** (términos y privacidad) que acepta el formulario de alta.
 - [ ] Adapter de **SES en la API** para los mails transaccionales (invitaciones, alta,
   decisiones de la plataforma); hoy salen por consola.
-- [ ] Contraseñas **bcryptjs → argon2id**, con migración transparente al próximo login.
+- [x] Contraseñas **bcryptjs → argon2id**, con migración transparente al próximo login (ADR 0058).
 - [ ] Cookies `Secure`, dominio raíz + DNS/certificado wildcard,
   `TRUSTED_PROXY_HOPS` según lo que haya delante de la web (con CloudFront y ALB: 2, ADR 0047).
 - [x] ~~Infraestructura como código~~: Terraform en [`infra/terraform/`](infra/terraform/README.md),

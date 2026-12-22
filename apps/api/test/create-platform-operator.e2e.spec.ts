@@ -41,7 +41,7 @@ describe("createPlatformOperator", () => {
     const user = await findUser(NEW_EMAIL);
     expect(user?.isPlatformAdmin).toBe(true);
     expect(user?.fullName).toBe("Operadora");
-    expect(user?.hashedPassword).toMatch(/^\$2[aby]\$/);
+    expect(user?.hashedPassword).toMatch(/^\$argon2id\$/);
   });
 
   it("repetirlo no cambia nada", async () => {

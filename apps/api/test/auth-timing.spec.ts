@@ -1,14 +1,14 @@
 import { UnauthorizedException } from "@nestjs/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// bcryptjs mockeado: capturamos el spy de compare vía vi.hoisted (la factory de
-// vi.mock se hoistea por encima de los imports).
+// Módulo de contraseñas mockeado: capturamos el spy de verifyPassword vía vi.hoisted
+// (la factory de vi.mock se hoistea por encima de los imports).
 const { compareMock } = vi.hoisted(() => ({ compareMock: vi.fn() }));
-vi.mock("bcryptjs", () => ({
-  default: {
-    hashSync: () => "$2a$10$dummyhashdummyhashdummyha",
-    compare: compareMock,
-  },
+vi.mock("@nutreitor/db/password", () => ({
+  verifyPassword: compareMock,
+  timingEqualizerHash: Promise.resolve("$argon2id$v=19$m=19456,t=2,p=1$dummy$dummy"),
+  hashPassword: vi.fn(),
+  needsRehash: () => false,
 }));
 
 import { AuthService } from "../src/core/auth/auth.service.js";
@@ -16,7 +16,7 @@ import { AuthService } from "../src/core/auth/auth.service.js";
 /**
  * Verifica la mitigación del timing oracle del login: en los tres caminos de
  * fallo (user inexistente / membership inexistente / password incorrecta) se
- * ejecuta SIEMPRE bcrypt.compare y se lanza el MISMO error genérico. Probar el
+ * ejecuta SIEMPRE la verificación de la contraseña y se lanza el MISMO error genérico. Probar el
  * invariante "siempre compara" es determinista; medir milisegundos sería flaky.
  */
 describe("AuthService.login — anti-timing / anti-enumeración", () => {
@@ -60,7 +60,7 @@ describe("AuthService.login — anti-timing / anti-enumeración", () => {
     }
   }
 
-  it("user inexistente: corre bcrypt.compare (contra el hash dummy) y falla genérico", async () => {
+  it("user inexistente: verifica la contraseña (contra el hash dummy) y falla genérico", async () => {
     vi.spyOn(service as never as { findUserByEmail: () => unknown }, "findUserByEmail").mockResolvedValue(null);
     // findMembershipRole ahora corre SIEMPRE (con ids nulos) para igualar timing.
     vi.spyOn(service, "findMembershipRole").mockResolvedValue(null);
@@ -68,23 +68,23 @@ describe("AuthService.login — anti-timing / anti-enumeración", () => {
     const msg = await expectGenericFailure();
 
     expect(compareMock).toHaveBeenCalledTimes(1);
-    // Camino sin user → compara contra el hash dummy precomputado.
-    expect(compareMock.mock.calls[0]?.[1]).toMatch(/^\$2a\$/);
+    // Camino sin user → verifica contra el hash fijo precomputado.
+    expect(compareMock.mock.calls[0]?.[0]).toMatch(/^\$argon2id\$/);
     expect(msg).toBe("Credenciales inválidas.");
   });
 
-  it("membership inexistente: corre bcrypt.compare (contra el hash real) y falla genérico", async () => {
+  it("membership inexistente: verifica la contraseña (contra el hash real) y falla genérico", async () => {
     vi.spyOn(service as never as { findUserByEmail: () => unknown }, "findUserByEmail").mockResolvedValue(user);
     vi.spyOn(service, "findMembershipRole").mockResolvedValue(null);
 
     const msg = await expectGenericFailure();
 
     expect(compareMock).toHaveBeenCalledTimes(1);
-    expect(compareMock.mock.calls[0]?.[1]).toBe(user.hashedPassword);
+    expect(compareMock.mock.calls[0]?.[0]).toBe(user.hashedPassword);
     expect(msg).toBe("Credenciales inválidas.");
   });
 
-  it("password incorrecta: corre bcrypt.compare y falla genérico", async () => {
+  it("password incorrecta: verifica la contraseña y falla genérico", async () => {
     vi.spyOn(service as never as { findUserByEmail: () => unknown }, "findUserByEmail").mockResolvedValue(user);
     vi.spyOn(service, "findMembershipRole").mockResolvedValue("professional");
 
