@@ -6,7 +6,9 @@ pacientes para nutrición: un mismo deploy sirve a múltiples organizaciones
 documento da el mapa de componentes y los **límites de aislamiento** del sistema.
 El detalle del aislamiento por tenant está en
 [`multi-tenancy.md`](./multi-tenancy.md); el esquema, en
-[`data-model.md`](./data-model.md).
+[`data-model.md`](./data-model.md). Qué datos de salud se guardan, quién accede y qué
+sale de la plataforma, en lenguaje para la revisión legal:
+[`../compliance/flujo-de-datos-de-salud.md`](../compliance/flujo-de-datos-de-salud.md).
 
 ## Monorepo
 
