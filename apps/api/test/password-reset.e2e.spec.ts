@@ -13,6 +13,7 @@ import { TenantResolverService } from "../src/core/auth/tenant-resolver.service.
 import type { ApiEnv } from "../src/core/config/app-config.module.js";
 import { AdminDbService } from "../src/core/database/admin-db.service.js";
 import type { MailSender, PlainEmail } from "../src/core/mail/mail-sender.js";
+import type { RateLimitService } from "../src/core/rate-limit/rate-limit.service.js";
 import { PlatformAuthService } from "../src/modules/onboarding/platform-auth.js";
 import { controlUrl } from "./test-db.js";
 
@@ -82,7 +83,7 @@ beforeAll(async () => {
   const admin = new AdminDbService(control.db);
   mail = new CapturingMail();
   svc = new PasswordResetService(admin, new TenantResolverService(admin), mail, env);
-  platform = new PlatformAuthService(admin, new JwtService({}), env);
+  platform = new PlatformAuthService(admin, new JwtService({}), env, { check: async () => ({ ok: true, retryAfterSec: 0 }) } as unknown as RateLimitService);
 });
 
 afterAll(async () => {
@@ -113,7 +114,7 @@ describe("restablecer", () => {
   it("cambia la contraseña, cierra sesiones, anula los otros links y deja afuera la consola vieja", async () => {
     // Sesión de consola emitida antes del cambio (iat en el pasado).
     const old = await new JwtService({}).signAsync(
-      { sub: USER_ID, iat: Math.floor(Date.now() / 1000) - 120 },
+      { sub: USER_ID, mfa: true, iat: Math.floor(Date.now() / 1000) - 120 },
       { secret: env.JWT_ACCESS_SECRET, audience: "nutreitor-platform", expiresIn: "2h" },
     );
     expect(await platform.verify(old)).not.toBeNull();
@@ -148,9 +149,8 @@ describe("restablecer", () => {
     await expect(svc.reset(token, "otra-clave-segura")).rejects.toThrow(/inválido o venció/);
     await expect(svc.reset(first, "otra-clave-segura")).rejects.toThrow(/inválido o venció/);
 
-    // Con la clave nueva, la consola vuelve a entrar.
-    const { token: fresh } = await platform.login(EMAIL, "nueva-clave-segura");
-    expect(await platform.verify(fresh)).not.toBeNull();
+    // Con la clave nueva, la consola vuelve a dar el pase del segundo factor (KAN-14).
+    await expect(platform.login(EMAIL, "nueva-clave-segura")).resolves.toHaveProperty("pendingToken");
   });
 
   it("un link vencido no sirve", async () => {

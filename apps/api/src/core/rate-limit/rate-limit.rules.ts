@@ -15,6 +15,12 @@ export const LOGIN_BY_EMAIL: RateLimitRule = {
   by: "email",
 };
 
+/**
+ * Código del segundo factor de la consola (KAN-14): por operador, no por IP. Con 5
+ * intentos cada 5 minutos, adivinar un código de 6 dígitos es impracticable.
+ */
+export const PLATFORM_MFA_BY_USER: RateLimitRule = { name: "platform-mfa", limit: 5, windowSec: 5 * 60, by: "email" };
+
 /** Invitaciones: el token es opaco, pero el lookup no debe servir de oráculo. */
 export const INVITE_LOOKUP: RateLimitRule = { name: "invite-lookup", limit: 30, windowSec: 60, by: "ip" };
 export const INVITE_ACCEPT: RateLimitRule = { name: "invite-accept", limit: 10, windowSec: 60, by: "ip" };
