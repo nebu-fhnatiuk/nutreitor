@@ -8,7 +8,9 @@ import type {
   OrgDecisionDto,
   OrgStatus,
   PlatformLicenseEntry,
+  PlatformLoginResult,
   PlatformMe,
+  PlatformMfaEnrollment,
   PlatformOrgEntry,
   SalesLeadDto,
 } from "@nutreitor/shared";
@@ -182,7 +184,36 @@ function ConsoleShell({ me, onLogout, children }: { me: PlatformMe; onLogout: ()
   );
 }
 
+type LoginStep = { step: "password" } | { step: "enroll" } | { step: "verify" };
+
+/**
+ * Ingreso a la consola en dos pasos (KAN-14, ADR 0059): contraseña y después el
+ * código de la app de autenticación. La primera vez, en el medio, el alta con QR.
+ */
 function PlatformLogin({ onDone }: { onDone: (me: PlatformMe) => void }) {
+  const [state, setState] = useState<LoginStep>({ step: "password" });
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function restart(message: string) {
+    setNotice(message);
+    setState({ step: "password" });
+  }
+
+  if (state.step === "password") {
+    return (
+      <PasswordStep
+        notice={notice}
+        onNext={(next) => {
+          setNotice(null);
+          setState({ step: next });
+        }}
+      />
+    );
+  }
+  return <CodeStep enroll={state.step === "enroll"} onDone={onDone} onRestart={restart} />;
+}
+
+function PasswordStep({ notice, onNext }: { notice: string | null; onNext: (next: PlatformLoginResult["next"]) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -193,13 +224,12 @@ function PlatformLogin({ onDone }: { onDone: (me: PlatformMe) => void }) {
     setBusy(true);
     setErr(null);
     try {
-      onDone(
-        await api<PlatformMe>("platform/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        }),
-      );
+      const res = await api<PlatformLoginResult>("platform/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      onNext(res.next);
     } catch (e2) {
       setErr(e2 instanceof ApiError && e2.status === 401 ? "Email o contraseña incorrectos." : errorMessage(e2));
     } finally {
@@ -212,6 +242,7 @@ function PlatformLogin({ onDone }: { onDone: (me: PlatformMe) => void }) {
       <AuthHeading kicker="Equipo Nutreitor" title="Consola">
         Altas de organizaciones, matrículas y consultas de clubes. Sólo para quienes operan la plataforma.
       </AuthHeading>
+      {notice && <AuthNotice zone="warn" title={notice} live="status" />}
       <div className="space-y-4">
         <AuthField
           label="Email"
@@ -240,6 +271,125 @@ function PlatformLogin({ onDone }: { onDone: (me: PlatformMe) => void }) {
       </div>
     </form>
   );
+}
+
+/** Código de 6 dígitos; con `enroll`, antes muestra el QR para darlo de alta. */
+function CodeStep({
+  enroll,
+  onDone,
+  onRestart,
+}: {
+  enroll: boolean;
+  onDone: (me: PlatformMe) => void;
+  onRestart: (message: string) => void;
+}) {
+  const [enrollment, setEnrollment] = useState<PlatformMfaEnrollment | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!enroll) return;
+    api<PlatformMfaEnrollment>("platform/auth/mfa/enroll", { method: "POST" })
+      .then(setEnrollment)
+      .catch((e) => onRestart(e instanceof ApiError && e.status === 401 ? PASS_EXPIRED : errorMessage(e)));
+    // Una sola alta por pantalla: pedirla de nuevo cambia la clave.
+  }, [enroll]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      onDone(
+        await api<PlatformMe>("platform/auth/mfa/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        }),
+      );
+    } catch (e2) {
+      if (e2 instanceof ApiError && e2.status === 401 && /contraseña/.test(e2.message)) {
+        onRestart(PASS_EXPIRED);
+        return;
+      }
+      setErr(
+        e2 instanceof ApiError && e2.status === 401
+          ? "El código no es correcto o ya venció. Probá con el que muestra ahora la app."
+          : e2 instanceof ApiError && e2.status === 429
+            ? "Demasiados intentos. Esperá unos minutos y volvé a probar."
+            : errorMessage(e2),
+      );
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (enroll && !enrollment) {
+    return (
+      <div className="grid place-items-center py-10">
+        <Loading />
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-6">
+      {enroll && enrollment ? (
+        <>
+          <AuthHeading kicker="Primer ingreso" title="Segundo factor">
+            La consola pide un código además de la contraseña. Escaneá el QR con tu app de autenticación
+            (Google Authenticator, 1Password, Authy) y poné el código que te muestra.
+          </AuthHeading>
+          <div className="grid place-items-center gap-3">
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(enrollment.qrSvg)}`}
+              alt="Código QR para la app de autenticación"
+              width={200}
+              height={200}
+              className="rounded-lg bg-white p-2"
+            />
+            <details className="w-full text-sm text-stone-500">
+              <summary className="cursor-pointer text-center">¿No podés escanearlo? Cargá la clave a mano</summary>
+              <p className="mt-2 break-all text-center font-mono text-stone-900">{groupKey(enrollment.secret)}</p>
+            </details>
+          </div>
+        </>
+      ) : (
+        <AuthHeading kicker="Equipo Nutreitor" title="Código">
+          Poné el código de 6 dígitos que muestra tu app de autenticación.
+        </AuthHeading>
+      )}
+      <AuthField
+        label="Código"
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        required
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="\d{6}"
+        autoFocus
+        aria-invalid={err ? true : undefined}
+      />
+      {err && <AuthNotice zone="bad" title={err} />}
+      <AuthButton type="submit" disabled={busy || code.length !== 6}>
+        {busy ? "Verificando…" : enroll ? "Activar y entrar" : "Entrar"}
+      </AuthButton>
+      <div className="text-center">
+        <button type="button" onClick={() => onRestart("Volvé a poner tu contraseña.")} className="text-sm text-stone-500 underline-offset-4 hover:underline">
+          Volver
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const PASS_EXPIRED = "Pasaron más de 5 minutos. Volvé a poner tu contraseña.";
+
+/** La clave en grupos de 4 para copiarla a mano sin perderse. */
+function groupKey(secret: string): string {
+  return secret.replace(/(.{4})/g, "$1 ").trim();
 }
 
 function Console({ onLogout }: { onLogout: () => void }) {
