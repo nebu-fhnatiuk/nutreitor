@@ -36,6 +36,10 @@
       "types": "./dist/create-platform-operator.d.ts",
       "default": "./dist/create-platform-operator.js"
     },
+    "./reset-platform-mfa": {
+      "types": "./dist/reset-platform-mfa.d.ts",
+      "default": "./dist/reset-platform-mfa.js"
+    },
     "./catalog": {
       "types": "./dist/catalog/build-food-catalog.d.ts",
       "default": "./dist/catalog/build-food-catalog.js"
