@@ -20,7 +20,7 @@ import type {
   MeResponse,
 } from "@nutreitor/shared";
 import { capabilitiesForRole, workspaceHome } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { hashPassword, needsRehash, timingEqualizerHash, verifyPassword } from "@nutreitor/db/password";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { APP_ENV, type ApiEnv } from "../config/app-config.module.js";
@@ -77,16 +77,27 @@ export function assertOrgUsable(org: AuthOrg): void {
   }
 }
 
+/**
+ * Cuentas con bcrypt (o argon2 con parámetros viejos): después de un login correcto
+ * se guarda el hash nuevo (KAN-15). Si falla, el login sigue: se reintenta la próxima.
+ */
+export async function upgradePasswordHash(
+  db: Pick<AdminDbService["db"], "update">,
+  userId: string,
+  currentHash: string,
+  password: string,
+): Promise<void> {
+  if (!needsRehash(currentHash)) return;
+  try {
+    await db.update(users).set({ hashedPassword: await hashPassword(password) }).where(eq(users.id, userId));
+  } catch (err) {
+    console.warn(`[auth] no se pudo actualizar el hash de ${userId}: ${String(err)}`);
+  }
+}
+
 /** Error genérico de credenciales (anti-enumeración: no revela qué falló). */
 const invalid = (): UnauthorizedException =>
   new UnauthorizedException("Credenciales inválidas.");
-
-/**
- * Hash dummy para igualar el costo de bcrypt en los caminos "no existe" del login
- * (sin esto, un email inexistente respondería mucho más rápido → enumeración).
- * Se computa una vez al cargar el módulo.
- */
-const DUMMY_HASH = bcrypt.hashSync("nutreitor::timing::equalizer", 10);
 
 /**
  * Lógica de autenticación self-hosted. Todas las consultas pre-auth (resolver org,
@@ -119,17 +130,18 @@ export class AuthService {
       this.findUserByEmail(normalizedEmail),
     ]);
 
-    // membership y bcrypt corren SIEMPRE y en paralelo: el lookup de membership se
-    // hace aun sin org/user (con ids nulos → null) para no filtrar por timing si
-    // el usuario existe, y el bcrypt usa el hash dummy si no hay user. Así todos
-    // los caminos de fallo tardan lo mismo.
+    // membership y la verificación de la contraseña corren SIEMPRE y en paralelo: el
+    // lookup de membership se hace aun sin org/user (con ids nulos → null) para no
+    // filtrar por timing si el usuario existe, y la verificación usa un hash fijo si
+    // no hay user. Así todos los caminos de fallo tardan lo mismo.
     const [role, ok] = await Promise.all([
       this.findMembershipRole(user?.id ?? NIL_UUID, org?.id ?? NIL_UUID),
-      bcrypt.compare(password, user?.hashedPassword ?? DUMMY_HASH),
+      verifyPassword(user?.hashedPassword ?? (await timingEqualizerHash), password),
     ]);
 
     if (!org || !user || !role || !ok) throw invalid();
     assertOrgUsable(org);
+    await upgradePasswordHash(this.admin.db, user.id, user.hashedPassword, password);
 
     return this.issue(
       this.admin.db,

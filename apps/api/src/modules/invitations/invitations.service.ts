@@ -20,7 +20,7 @@ import type {
   InvitationDto,
   InvitationPreview,
 } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@nutreitor/db/password";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { AuditService } from "../../core/audit/audit.service.js";
@@ -288,7 +288,7 @@ export class InvitationsService {
           .insert(users)
           .values({
             email: inv.email,
-            hashedPassword: bcrypt.hashSync(dto.password, 10),
+            hashedPassword: await hashPassword(dto.password),
             fullName: dto.fullName,
           })
           .returning();

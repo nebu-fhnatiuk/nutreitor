@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger } from "@nestjs/common";
 import { passwordResets, refreshTokens, users } from "@nutreitor/db";
 import type { PasswordResetPreview } from "@nutreitor/shared";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "@nutreitor/db/password";
 import { and, eq, gt, isNull } from "drizzle-orm";
 
 import { APP_ENV, type ApiEnv } from "../config/app-config.module.js";
@@ -80,7 +80,7 @@ export class PasswordResetService {
   }
 
   async reset(token: string, password: string): Promise<PasswordResetPreview> {
-    const hashed = bcrypt.hashSync(password, 10);
+    const hashed = await hashPassword(password);
     return this.admin.db.transaction(async (tx) => {
       // Reclamo atómico: sólo un uso, aunque lleguen dos a la vez.
       const [claimed] = await tx

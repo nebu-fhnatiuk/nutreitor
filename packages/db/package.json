@@ -28,6 +28,10 @@
       "types": "./dist/set-role-passwords.d.ts",
       "default": "./dist/set-role-passwords.js"
     },
+    "./password": {
+      "types": "./dist/password.d.ts",
+      "default": "./dist/password.js"
+    },
     "./create-platform-operator": {
       "types": "./dist/create-platform-operator.d.ts",
       "default": "./dist/create-platform-operator.js"
@@ -50,6 +54,7 @@
   },
   "dependencies": {
     "@nutreitor/config": "workspace:*",
+    "argon2": "^0.44.0",
     "bcryptjs": "^2.4.3",
     "drizzle-orm": "^0.38.2",
     "pg": "^8.13.1"

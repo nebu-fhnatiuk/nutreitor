@@ -75,7 +75,7 @@ flowchart TD
     T --> U["valida token: pending + no expirado"]
     U --> V["CAS: status pending → accepted (atómico, un solo uso)"]
     V --> W{"usuario existe?"}
-    W -->|no y needsAccount| W1["crea user (bcrypt)"]
+    W -->|no y needsAccount| W1["crea user (argon2id)"]
     W -->|sí| W2["reusa user"]
     W1 --> Y
     W2 --> Y["membership: crea, o reactiva si estaba revocado<br/>(409 si ya es miembro activo)"]
