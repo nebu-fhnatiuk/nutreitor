@@ -53,6 +53,7 @@ const env = {
   SIGNUP_TTL_HOURS: 48,
   JWT_ACCESS_SECRET: "test-access-secret",
   PLATFORM_SESSION_TTL: "7200s",
+  MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-0123456789",
   COOKIE_SECURE: false,
 } as unknown as ApiEnv;
 

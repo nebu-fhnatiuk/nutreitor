@@ -32,6 +32,7 @@ const env = {
   ACCESS_TTL: "900s",
   REFRESH_TTL_DAYS: 30,
   PLATFORM_SESSION_TTL: "7200s",
+  MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-0123456789",
 } as unknown as ApiEnv;
 
 let owner: Database;
