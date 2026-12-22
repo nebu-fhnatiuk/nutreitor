@@ -143,6 +143,16 @@ flowchart LR
    No lleva contraseña: el operador elige la suya en `/olvide`, desde el dominio raíz.
    Mientras el mail no use SES, el link sale en los logs de la API en CloudWatch.
 
+   En su primer ingreso a la consola, el operador da de alta el segundo factor con un
+   QR (ADR 0059). Si pierde el teléfono, o después de subir `mfa_key_version`, se
+   resetea con el mismo comando cambiando el script:
+
+   ```bash
+   # ... mismo run-task, con:
+   "command":["node","/app/packages/db/dist/reset-platform-mfa.js"],
+   "environment":[{"name":"OPERATOR_EMAIL","value":"<email>"}]
+   ```
+
 7. **Landing**: `pnpm --filter @nutreitor/site build`, subir `apps/site/dist` al
    bucket (`site_bucket`) e invalidar la distribución (`site_distribution_id`).
 

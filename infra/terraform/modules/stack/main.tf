@@ -215,6 +215,26 @@ resource "aws_secretsmanager_secret_version" "app" {
   secret_string_wo_version = var.app_secrets_version
 }
 
+# Llave que cifra la clave TOTP de los operadores (KAN-14, ADR 0059). Va aparte de los
+# secretos de la app y con su propia versión: rotar el JWT no tiene que borrar el
+# segundo factor de nadie. Subir `mfa_key_version` obliga a resetear a cada operador.
+ephemeral "random_password" "mfa" {
+  length  = 64
+  special = false
+}
+
+resource "aws_secretsmanager_secret" "mfa" {
+  name                    = "${var.name}/app/mfa"
+  kms_key_id              = aws_kms_key.this.arn
+  recovery_window_in_days = var.deletion_protection ? 30 : 0
+}
+
+resource "aws_secretsmanager_secret_version" "mfa" {
+  secret_id                = aws_secretsmanager_secret.mfa.id
+  secret_string_wo         = ephemeral.random_password.mfa.result
+  secret_string_wo_version = var.mfa_key_version
+}
+
 locals {
   db_secret  = { for k, s in aws_secretsmanager_secret.db : k => s.arn }
   app_secret = { for k, s in aws_secretsmanager_secret.app : k => s.arn }
@@ -314,6 +334,7 @@ module "ecs" {
       JWT_REFRESH_SECRET   = local.app_secret.jwt_refresh
       EDGE_SHARED_SECRET   = local.app_secret.edge
       AGENTS_SHARED_SECRET = local.app_secret.agents
+      MFA_ENCRYPTION_KEY   = aws_secretsmanager_secret.mfa.arn
     }
     worker = {
       DATABASE_WORKER_URL = local.db_secret.worker
