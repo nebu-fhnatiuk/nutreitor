@@ -16,7 +16,9 @@ Código: `apps/api/src/modules/onboarding/` (API) y
 | Registrarse | `POST /signup` → 202 | — | 10/h por IP, 3/h por email |
 | Preview del link | `GET /signup/lookup?token=` | — | 30/min por IP |
 | Confirmar | `POST /signup/confirm` | — | 10/min por IP |
-| Login de consola | `POST /platform/auth/login` | — | como el login |
+| Login de consola (contraseña → pase) | `POST /platform/auth/login` | — | como el login |
+| Alta del segundo factor (QR) | `POST /platform/auth/mfa/enroll` | pase | por IP |
+| Código del segundo factor → sesión | `POST /platform/auth/mfa/verify` | pase | por IP; 5 fallidos bloquean 5 min (en la base) |
 | Sesión / salir | `GET /platform/auth/me`, `POST /platform/auth/logout` | consola | — |
 | Orgs | `GET /platform/orgs?status=` | consola | — |
 | Decidir sobre una org | `POST /platform/orgs/{id}/decision` | consola | — |
@@ -112,6 +114,34 @@ stateDiagram-v2
 - Sesión propia: cookie `platform_token` host-only del dominio raíz, JWT con `aud`
   `nutreitor-platform`, 2 h sin refresh. `PlatformGuard` re-chequea
   `users.is_platform_admin` en cada request y rechaza si llega `x-tenant-slug`.
+- **Segundo factor obligatorio** ([ADR 0059](../decisions/0059-segundo-factor-consola.md)):
+  la contraseña sólo deja un pase de 5 minutos (cookie `platform_mfa`); la sesión la
+  emite el código TOTP y lleva `mfa: true`, que el guard exige. El primer ingreso da
+  de alta el TOTP con un QR. Si se pierde el teléfono, se resetea por CLI
+  (`reset-platform-mfa.js`, [comando](../../infra/terraform/README.md)).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Op as Operador
+  participant W as Consola (web)
+  participant A as API
+  participant DB as users
+  Op->>W: email + contraseña
+  W->>A: POST /platform/auth/login
+  A->>DB: verifica la contraseña
+  A-->>W: cookie platform_mfa (5 min) + next
+  alt primer ingreso (next = enroll)
+    W->>A: POST /platform/auth/mfa/enroll
+    A->>DB: clave nueva, cifrada, sin confirmar
+    A-->>W: QR + clave
+    Op->>Op: escanea con la app
+  end
+  Op->>W: código de 6 dígitos
+  W->>A: POST /platform/auth/mfa/verify
+  A->>DB: UPDATE si el paso es nuevo (anti-replay)<br/>y confirma el alta
+  A-->>W: cookie platform_token (mfa: true)
+```
 - Lee con la conexión owner, a propósito y con alcance mínimo: org, admins (nombre y
   email) y matrículas. Ningún dato de pacientes.
 - La web proxya las decisiones por `app/api/platform/.../decision` para invalidar el

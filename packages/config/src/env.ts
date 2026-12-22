@@ -59,6 +59,9 @@ export const apiEnvSchema = z
     PASSWORD_RESET_TTL_MIN: z.coerce.number().int().positive().default(60),
     // Sesión de la consola de plataforma: corta y sin refresh.
     PLATFORM_SESSION_TTL: z.string().default("7200s"),
+    // Llave con la que se cifra la clave TOTP de los operadores (KAN-14, ADR 0059).
+    // Tiene su propia versión en Terraform: rotarla obliga a rehacer el alta de todos.
+    MFA_ENCRYPTION_KEY: z.string().min(32),
     // Servicio de agentes (Python). El gateway Nest le reenvía con un contexto de
     // tenant FIRMADO (HMAC). Defaults de dev para que la API booteé aunque el
     // servicio no esté arriba; en prod se inyectan por Secrets Manager.

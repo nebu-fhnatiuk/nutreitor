@@ -98,6 +98,23 @@ export const platformLoginSchema = z.object({
 });
 export type PlatformLoginDto = z.infer<typeof platformLoginSchema>;
 
+/** Paso 1 del login de la consola (KAN-14): qué falta para tener sesión. */
+export interface PlatformLoginResult {
+  next: "enroll" | "verify";
+}
+
+/** Alta del segundo factor: QR y la clave en texto para cargarla a mano. */
+export interface PlatformMfaEnrollment {
+  secret: string;
+  otpauthUri: string;
+  qrSvg: string;
+}
+
+export const platformMfaCodeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, "El código tiene 6 dígitos."),
+});
+export type PlatformMfaCodeDto = z.infer<typeof platformMfaCodeSchema>;
+
 export interface PlatformMe {
   id: string;
   email: string;

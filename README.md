@@ -623,8 +623,9 @@ docker compose exec api pnpm --filter @nutreitor/worker test   # worker (12 test
   plataforma ([ADR 0025](docs/decisions/0025-alta-de-organizaciones-y-consola-de-plataforma.md)).
 - [x] ~~Recuperar la contraseña~~: link por mail de un solo uso, vence en 60 min y
   cierra todas las sesiones ([ADR 0029](docs/decisions/0029-recuperar-la-contrasena.md)).
-- [ ] **MFA (TOTP) obligatorio para operadores de plataforma**: la consola decide qué
-  organizaciones reciben datos de salud. Después, opcional para admins de org.
+- [x] ~~MFA (TOTP) obligatorio para operadores de plataforma~~: contraseña y código,
+  alta con QR y reseteo por CLI ([ADR 0059](docs/decisions/0059-segundo-factor-consola.md)).
+- [ ] **MFA opcional para admins de org.**
 - [x] ~~Alta del operador inicial por CLI~~: sin endpoint web y sin usuario seed en
   AWS ([comando](infra/terraform/README.md)).
 - [ ] **Extraer el control-plane** (alta, consola, resolución de login) a un

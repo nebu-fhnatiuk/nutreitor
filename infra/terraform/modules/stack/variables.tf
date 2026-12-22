@@ -69,6 +69,12 @@ variable "app_secrets_version" {
   default     = 1
 }
 
+variable "mfa_key_version" {
+  description = "Versión de la llave que cifra el segundo factor de la consola. Subirla la rota y obliga a resetear el MFA de cada operador por CLI."
+  type        = number
+  default     = 1
+}
+
 variable "image_tag" {
   description = "Tag de las imágenes (SHA del commit) que corre cada servicio."
   type        = string

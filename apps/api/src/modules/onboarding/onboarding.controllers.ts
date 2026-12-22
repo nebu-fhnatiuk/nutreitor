@@ -36,11 +36,15 @@ import {
   type OrgStatus,
   type PlatformLicenseEntry,
   type PlatformLoginDto,
+  type PlatformLoginResult,
   type PlatformMe,
+  type PlatformMfaCodeDto,
+  type PlatformMfaEnrollment,
+  platformMfaCodeSchema,
   type PlatformOrgEntry,
   type SlugAvailability,
 } from "@nutreitor/shared";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 
 import { CapabilityGuard } from "../../core/auth/capability.guard.js";
 import { JwtAuthGuard } from "../../core/auth/guards/jwt-auth.guard.js";
@@ -60,6 +64,7 @@ import {
 } from "../../core/rate-limit/rate-limit.rules.js";
 import { OnboardingStatusService } from "./onboarding-status.service.js";
 import {
+  PLATFORM_MFA_COOKIE,
   PlatformAuthService,
   PlatformGuard,
   type PlatformRequest,
@@ -104,18 +109,47 @@ export class SignupController {
   }
 }
 
+function pendingCookie(req: Request): string {
+  return (req as Request & { cookies?: Record<string, string> }).cookies?.[PLATFORM_MFA_COOKIE] ?? "";
+}
+
 /** Sesión de la consola de plataforma. */
 @Controller("platform/auth")
 export class PlatformAuthController {
   constructor(private readonly auth: PlatformAuthService) {}
 
+  /** Paso 1 (KAN-14): la contraseña deja el pase del segundo factor, no la sesión. */
   @Post("login")
   @RateLimit(LOGIN_BY_IP, LOGIN_BY_EMAIL)
   async login(
     @Res({ passthrough: true }) res: Response,
     @Body(new ZodValidationPipe(platformLoginSchema)) dto: PlatformLoginDto,
+  ): Promise<PlatformLoginResult> {
+    const { pendingToken, next } = await this.auth.login(dto.email, dto.password);
+    this.auth.clearCookie(res);
+    this.auth.setPendingCookie(res, pendingToken);
+    return { next };
+  }
+
+  /** Alta del TOTP en el primer ingreso: QR y clave. */
+  @Post("mfa/enroll")
+  @HttpCode(200)
+  @RateLimit(LOGIN_BY_IP)
+  enroll(@Req() req: Request): Promise<PlatformMfaEnrollment> {
+    return this.auth.enroll(pendingCookie(req));
+  }
+
+  /** Paso 2: el código emite la sesión y borra el pase. */
+  @Post("mfa/verify")
+  @HttpCode(200)
+  @RateLimit(LOGIN_BY_IP)
+  async verifyMfa(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body(new ZodValidationPipe(platformMfaCodeSchema)) dto: PlatformMfaCodeDto,
   ): Promise<PlatformMe> {
-    const { token, me } = await this.auth.login(dto.email, dto.password);
+    const { token, me } = await this.auth.verifyCode(pendingCookie(req), dto.code);
+    this.auth.clearPendingCookie(res);
     this.auth.setCookie(res, token);
     return me;
   }
@@ -123,6 +157,7 @@ export class PlatformAuthController {
   @Post("logout")
   logout(@Res({ passthrough: true }) res: Response): { ok: true } {
     this.auth.clearCookie(res);
+    this.auth.clearPendingCookie(res);
     return { ok: true };
   }
 

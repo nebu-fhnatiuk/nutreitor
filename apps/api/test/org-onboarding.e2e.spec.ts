@@ -23,6 +23,8 @@ import { TenantResolverService } from "../src/core/auth/tenant-resolver.service.
 import type { ApiEnv } from "../src/core/config/app-config.module.js";
 import { AdminDbService } from "../src/core/database/admin-db.service.js";
 import type { MailSender, PlainEmail } from "../src/core/mail/mail-sender.js";
+import type { RateLimitService } from "../src/core/rate-limit/rate-limit.service.js";
+import { currentStep, totpAt } from "../src/modules/onboarding/mfa/totp.js";
 import { PlatformAuthService } from "../src/modules/onboarding/platform-auth.js";
 import { PlatformService } from "../src/modules/onboarding/platform.service.js";
 import { SignupService } from "../src/modules/onboarding/signup.service.js";
@@ -53,6 +55,7 @@ const env = {
   SIGNUP_TTL_HOURS: 48,
   JWT_ACCESS_SECRET: "test-access-secret",
   PLATFORM_SESSION_TTL: "7200s",
+  MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-0123456789",
   COOKIE_SECURE: false,
 } as unknown as ApiEnv;
 
@@ -108,7 +111,7 @@ beforeAll(async () => {
   mail = new CapturingMail();
   signup = new SignupService(admin, new AuditService(), mail, env);
   platform = new PlatformService(admin, new AuditService(), mail, env);
-  platformAuth = new PlatformAuthService(admin, new JwtService({}), env);
+  platformAuth = new PlatformAuthService(admin, new JwtService({}), env, { check: async () => ({ ok: true, retryAfterSec: 0 }) } as unknown as RateLimitService);
   resolver = new TenantResolverService(admin);
   operator = { id: PLATFORM_ADMIN.id, email: PLATFORM_ADMIN.email, fullName: PLATFORM_ADMIN.fullName };
 });
@@ -208,7 +211,15 @@ describe("alta autoservicio", () => {
 describe("consola de plataforma", () => {
   it("login: sólo operadores; el token no sirve con otro audience", async () => {
     await expect(platformAuth.login("admin@demo.test", DEMO_PASSWORD)).rejects.toThrow(/Credenciales/);
-    const { token, me } = await platformAuth.login(PLATFORM_ADMIN.email, DEMO_PASSWORD);
+    // Contraseña → pase; alta del TOTP → código → sesión (KAN-14). Sin alta previa.
+    await ownerDb
+      .update(users)
+      .set({ totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null })
+      .where(eq(users.id, PLATFORM_ADMIN.id));
+    const { pendingToken } = await platformAuth.login(PLATFORM_ADMIN.email, DEMO_PASSWORD);
+    const { secret } = await platformAuth.enroll(pendingToken);
+    const now = Date.now();
+    const { token, me } = await platformAuth.verifyCode(pendingToken, totpAt(secret, currentStep(now)), now);
     expect(me.email).toBe(PLATFORM_ADMIN.email);
     expect(await platformAuth.verify(token)).toMatchObject({ id: PLATFORM_ADMIN.id });
 

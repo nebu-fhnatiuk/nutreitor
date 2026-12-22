@@ -257,6 +257,7 @@ funciona algo, se toca el módulo, y el cambio aplica a los dos entornos.**
 | `app/jwt_access`, `app/jwt_refresh` | api |
 | `app/edge` (secreto web ↔ api) | web, api |
 | `app/agents` (firma api ↔ agents) | api, agents |
+| `app/mfa` (cifra el segundo factor de la consola, ADR 0059) | api. Versión propia: `mfa_key_version` |
 
 **Cómo se crean sin que queden en ningún lado:**
 
@@ -319,7 +320,10 @@ Los comandos completos están en el [README de infra](../../infra/terraform/READ
 - **Rotar las contraseñas de la base:** subir `credentials_version`, hacer `apply`,
   correr `migrate` y redeployar.
 - **Rotar los secretos de la app:** subir `app_secrets_version`, hacer `apply` y
-  redeployar. Rotar el JWT cierra todas las sesiones.
+  redeployar. Rotar el JWT cierra todas las sesiones. No toca la llave del segundo
+  factor.
+- **Rotar la llave del segundo factor:** subir `mfa_key_version`, hacer `apply`,
+  redeployar la API y resetear a cada operador por CLI.
 - **Activar Bedrock** (con el BAA y el consentimiento, KAN-52): `bedrock_enabled` y
   `bedrock_model_ids`.
 - **Activar SES** (KAN-17): `mail_provider = "ses"` y `ses_identity_arns`.

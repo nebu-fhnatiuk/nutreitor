@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, uuid, text, timestamp } from "drizzle-orm/pg-core";
 
 import { timestamps } from "./_shared.js";
 
@@ -22,6 +22,16 @@ export const users = pgTable("users", {
   isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
   /** Último cambio de contraseña: invalida las sesiones emitidas antes (ADR 0029). */
   passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+  /**
+   * Segundo factor de la consola (KAN-14, ADR 0059): clave TOTP cifrada con
+   * `MFA_ENCRYPTION_KEY`, alta confirmada y último paso usado (anti-replay).
+   */
+  totpSecretEnc: text("totp_secret_enc"),
+  totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+  totpLastStep: bigint("totp_last_step", { mode: "number" }),
+  /** Códigos fallidos seguidos y bloqueo, en la base: no depende de Redis (0060). */
+  totpFailedCount: integer("totp_failed_count").notNull().default(0),
+  totpLockedUntil: timestamp("totp_locked_until", { withTimezone: true }),
   ...timestamps,
 });
 

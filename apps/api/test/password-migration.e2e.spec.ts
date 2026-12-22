@@ -12,6 +12,7 @@ import { TenantResolverService } from "../src/core/auth/tenant-resolver.service.
 import type { ApiEnv } from "../src/core/config/app-config.module.js";
 import { AdminDbService } from "../src/core/database/admin-db.service.js";
 import { TenantDbService } from "../src/core/database/tenant-db.service.js";
+import type { RateLimitService } from "../src/core/rate-limit/rate-limit.service.js";
 import { PlatformAuthService } from "../src/modules/onboarding/platform-auth.js";
 import { controlUrl } from "./test-db.js";
 
@@ -32,6 +33,7 @@ const env = {
   ACCESS_TTL: "900s",
   REFRESH_TTL_DAYS: 30,
   PLATFORM_SESSION_TTL: "7200s",
+  MFA_ENCRYPTION_KEY: "test-mfa-encryption-key-0123456789",
 } as unknown as ApiEnv;
 
 let owner: Database;
@@ -66,7 +68,7 @@ beforeAll(async () => {
   });
   const admin = new AdminDbService(control.db);
   auth = new AuthService(admin, new TenantResolverService(admin), new JwtService({}), new TenantDbService(app.db), env);
-  platform = new PlatformAuthService(admin, new JwtService({}), env);
+  platform = new PlatformAuthService(admin, new JwtService({}), env, { check: async () => ({ ok: true, retryAfterSec: 0 }) } as unknown as RateLimitService);
 });
 
 afterAll(async () => {
@@ -86,9 +88,9 @@ describe("migración de bcrypt a argon2id", () => {
   });
 
   it("login de la consola de plataforma: igual", async () => {
-    await expect(platform.login(OPERATOR_EMAIL, PASSWORD)).resolves.toHaveProperty("token");
+    await expect(platform.login(OPERATOR_EMAIL, PASSWORD)).resolves.toHaveProperty("pendingToken");
     expect(await hashOf(OPERATOR)).toMatch(/^\$argon2id\$/);
-    await expect(platform.login(OPERATOR_EMAIL, PASSWORD)).resolves.toHaveProperty("token");
+    await expect(platform.login(OPERATOR_EMAIL, PASSWORD)).resolves.toHaveProperty("pendingToken");
   });
 
   it("una contraseña equivocada no toca el hash", async () => {

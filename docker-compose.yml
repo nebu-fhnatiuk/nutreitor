@@ -65,6 +65,8 @@ services:
       # Auth (dev). En prod: secretos por Secrets Manager, COOKIE_SECURE=true.
       JWT_ACCESS_SECRET: dev-access-secret-change-me
       JWT_REFRESH_SECRET: dev-refresh-secret-change-me
+      # Cifra la clave TOTP de los operadores (ADR 0059). Sólo dev.
+      MFA_ENCRYPTION_KEY: dev-mfa-encryption-key-change-me-0000
       ACCESS_TTL: 900s
       REFRESH_TTL_DAYS: "30"
       COOKIE_SECURE: "false"
